@@ -713,6 +713,10 @@ function setupToggle(btnId, bodyClass, key) {
 }
 setupToggle('toggle-panel', 'no-panel', 'claude-office:panel');
 setupToggle('toggle-legend', 'no-legend', 'claude-office:legend');
+document.getElementById('rooms-open').addEventListener('click', () => {
+  if (document.body.classList.contains('no-panel')) document.getElementById('toggle-panel').click();
+  panel.openFilters();
+});
 
 function pick(e) {
   const r = canvas.getBoundingClientRect();

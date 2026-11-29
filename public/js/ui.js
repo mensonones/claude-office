@@ -89,10 +89,19 @@ export class Panel {
     this.filterList = el('div', 'filter-list');
     this.filterBody.append(this.filterList);
     this.filters.append(this.filterSummary, this.filterBody);
-    this.filters.open = localStorage.getItem('claude-office:filters-open') === '1';
+    // aberta na primeira visita; depois lembra o que a pessoa escolheu
+    this.filters.open = localStorage.getItem('claude-office:filters-open') !== '0';
     this.filters.addEventListener('toggle', () =>
       localStorage.setItem('claude-office:filters-open', this.filters.open ? '1' : '0'));
     root.append(this.detail, this.filters, this.roster);
+  }
+
+  // Abre a seção Salas, rola até ela e põe o foco no título.
+  openFilters() {
+    this.filters.open = true;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.filters.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+    this.filterSummary.focus({ preventScroll: true });
   }
 
   select(id) {

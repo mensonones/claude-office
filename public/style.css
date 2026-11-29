@@ -106,6 +106,8 @@ body.no-legend .legend { display: none; }
 .filters { border-bottom: var(--rule-bar) solid var(--color-ink-rule); }
 .filters summary { display: flex; align-items: center; gap: var(--space-xs); min-height: 44px; padding: 0 var(--space-md); list-style: none; cursor: pointer; }
 .filters summary::-webkit-details-marker { display: none; }
+.filters summary::after { content: ''; width: 7px; height: 7px; margin: 0 var(--space-3xs) var(--space-3xs) var(--space-2xs); border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; color: var(--color-muted); transform: rotate(-45deg); }
+.filters[open] summary::after { margin-bottom: var(--space-2xs); transform: rotate(45deg); }
 .filters summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
 .filter-title { font-weight: 800; }
 .filter-count { margin-left: auto; color: var(--color-muted); font-size: var(--text-xs); }

@@ -44,7 +44,7 @@ O servidor procura sessões recentes em `~/.claude/projects`. Abra ou continue u
 | Quero… | Onde agir |
 | --- | --- |
 | Acompanhar uma sessão | Clique no personagem ou no nome do agente para abrir o histórico. Use o controle de câmera no painel para segui-lo. |
-| Escolher as salas do mapa | Abra **Salas** e marque worktrees ou repositórios. Ative **Mostrar worktrees sem agente** para incluir salas vazias dos repositórios descobertos. As escolhas ficam no navegador. |
+| Escolher as salas do mapa | Clique em **Salas** na barra do topo (ou abra a seção **Salas** do painel) e marque worktrees ou repositórios. Ative **Mostrar worktrees sem agente** para incluir salas vazias dos repositórios descobertos. As escolhas ficam no navegador. |
 | Ajustar a visualização | Arraste o mapa para mover a câmera e use a roda para dar zoom. **Enquadrar** ajusta o mapa inteiro ao espaço disponível. **Legenda** e **Painel** liberam espaço. |
 | Ver o resultado do trabalho | Consulte o resumo Git de cada sala para ver arquivos alterados, linhas e commits à frente ou atrás. **Ver diff** separa as mudanças locais dos commits da sala. **VS Code** e **Pasta** abrem a worktree correspondente. |
 | Receber avisos | Ative o sino e conceda permissão ao navegador. Com o mapa fora de foco, ele pode avisar quando um agente termina ou precisa de você. |
