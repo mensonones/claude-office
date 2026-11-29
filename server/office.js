@@ -103,7 +103,7 @@ export class Office extends EventEmitter {
     const status = statusFor(act);
     // Agentes do mapa: o processo diz quando o turno acabou; linhas atrasadas do transcript
     // daquele turno não devem reacender o status.
-    const locked = status !== 'done' && this.turnOver?.(id);
+    const locked = status !== 'done' && (this.turnOver?.(id) || !!a.permission);
     if (status && !locked) { a.status = status; a.statusText = null; }
     if (!silent && a.published) this.send({ t: 'act', agentId: id, act, status: a.status });
     if (a.status === 'done' && a.kind === 'sub' && !silent) this.scheduleRemoval(id);

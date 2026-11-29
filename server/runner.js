@@ -32,7 +32,8 @@ function cleanEnv() {
 }
 
 export class Runner {
-  constructor(office, { bin = 'claude', dataDir, watcher = null }) {
+  constructor(office, { bin = 'claude', dataDir, watcher = null, maxLive = 4 }) {
+    this.maxLive = Math.max(1, maxLive);
     this.office = office;
     // Script de teste com caminho relativo: resolve agora, porque o agente roda na pasta da sala.
     this.bin = bin.endsWith('.js') ? path.resolve(bin) : bin;
@@ -75,10 +76,16 @@ export class Runner {
     return run.tempId;
   }
 
-  message(id, text) {
+  async message(id, text) {
     text = String(text ?? '').trim();
     if (!text) throw new Error('Mensagem vazia.');
     let run = this.runs.get(id);
+    if (run?.closing) {
+      // O processo está saindo (ocioso ou por limite): espera ele fechar e retoma a sessão.
+      const old = run;
+      await new Promise((r) => (old.child.exitCode !== null ? r() : old.child.once('exit', r)));
+      run = this.runs.get(id);
+    }
     if (!run) {
       const saved = this.saved.sessions[id];
       if (!saved) throw new Error('Esta sessão não foi iniciada pelo mapa. Responda a ela no app ou no terminal onde ela está aberta.');
@@ -99,9 +106,25 @@ export class Runner {
 
   // ---- processos ----
 
+  // Cada processo do claude usa ~200 MB. Acima do limite, fecha o ocioso mais antigo
+  // (a sessão fica retomável); se todos estiverem trabalhando, recusa.
+  makeRoom() {
+    const live = [...this.all].filter((r) => !r.closing);
+    if (live.length < this.maxLive) return;
+    const idle = live.filter((r) => !r.busy).sort((a, b) => a.lastActive - b.lastActive)[0];
+    if (!idle) {
+      throw new Error(`Já há ${this.maxLive} agentes trabalhando ao mesmo tempo. Pare um deles ou aumente CLAUDE_OFFICE_MAX_AGENTS.`);
+    }
+    idle.closing = true;
+    idle.child.stdin.end();
+  }
+
   spawnRun({ cwd, roomId, mode, name, resume = null }) {
+    this.makeRoom();
+    // --permission-prompt-tool stdio: o que o modo de permissão não decidir sozinho vira um
+    // pedido (control_request "can_use_tool") que o mapa mostra para você aprovar ou negar.
     const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose',
-      '--include-partial-messages', '--permission-mode', mode];
+      '--include-partial-messages', '--permission-mode', mode, '--permission-prompt-tool', 'stdio'];
     if (resume) args.push('--resume', resume);
     // Para testes: CLAUDE_OFFICE_CLAUDE_BIN pode apontar para um script .js (roda com o node).
     const [cmd, cmdArgs] = this.bin.endsWith('.js') ? [process.execPath, [this.bin, ...args]] : [this.bin, args];
@@ -109,6 +132,7 @@ export class Runner {
     const run = {
       tempId: randomUUID(), child, cwd, roomId, mode, name, sessionId: resume,
       busy: false, pending: '', stderr: '', lastActive: Date.now(), typing: null, typingTimer: null,
+      permissions: new Map(), // requestId -> pedido de permissão esperando você
     };
     this.all.add(run);
     if (resume) {
@@ -144,6 +168,7 @@ export class Runner {
       const id = run.sessionId;
       if (id && this.runs.get(id) === run) this.runs.delete(id);
       if (id) {
+        if (run.permissions.size) { run.permissions.clear(); this.publishPermission(run); }
         this.office.upsertAgent(id, { control: this.controlOf(id) });
         if (run.busy) this.office.setStatus(id, 'idle');
       } else if (code !== 0) {
@@ -186,6 +211,16 @@ export class Runner {
     if (!run.sessionId) return;
     const id = run.sessionId;
 
+    if (o.type === 'control_request' && o.request?.subtype === 'can_use_tool') {
+      this.askPermission(run, o.request_id, o.request);
+      return;
+    }
+    if (o.type === 'control_cancel_request') {
+      run.permissions.delete(o.request_id);
+      this.publishPermission(run);
+      return;
+    }
+
     if (o.type === 'stream_event' && !o.parent_tool_use_id) {
       const ev = o.event || {};
       if (ev.type === 'content_block_start') {
@@ -208,11 +243,62 @@ export class Runner {
       run.busy = false;
       run.lastActive = Date.now();
       clearTimeout(run.stopTimer);
+      if (run.permissions.size) { run.permissions.clear(); this.publishPermission(run); }
       if (o.is_error && typeof o.result === 'string' && o.result) {
         this.office.act(id, { kind: 'error', text: clip(o.result, 300) });
       }
       this.office.setStatus(id, 'idle');
     }
+  }
+
+  // ---- permissões ----
+
+  askPermission(run, requestId, r) {
+    const input = r.input && typeof r.input === 'object' ? r.input : {};
+    const target = input.command || input.file_path || input.notebook_path || input.url || input.pattern || input.path
+      || JSON.stringify(input);
+    run.permissions.set(requestId, {
+      requestId,
+      tool: String(r.display_name || r.tool_name || 'ferramenta'),
+      text: clip(target, 300),
+      description: clip(r.description || r.decision_reason || r.title || '', 300),
+      input,
+      // "Permitir nesta sessão" reaproveita as regras que o próprio CLI sugere, só na memória da sessão.
+      rules: (Array.isArray(r.permission_suggestions) ? r.permission_suggestions : [])
+        .filter((s) => s?.type === 'addRules' && s.behavior === 'allow'),
+    });
+    this.publishPermission(run);
+  }
+
+  publishPermission(run) {
+    const id = run.sessionId;
+    if (!id) return;
+    const first = run.permissions.values().next().value;
+    this.office.upsertAgent(id, {
+      permission: first
+        ? { requestId: first.requestId, tool: first.tool, text: first.text, description: first.description,
+          canRemember: first.rules.length > 0, queued: run.permissions.size - 1 }
+        : null,
+    });
+    if (first) this.office.setStatus(id, 'waiting', { text: `${first.tool}: ${clip(first.text, 80)}` });
+    else if (run.busy) this.office.setStatus(id, 'working');
+  }
+
+  answer(id, requestId, decision, remember = false) {
+    const run = this.runs.get(id);
+    const p = run?.permissions.get(requestId);
+    if (!p) throw new Error('Esse pedido não está mais pendente.');
+    let response;
+    if (decision === 'allow') {
+      response = { behavior: 'allow', updatedInput: p.input };
+      if (remember && p.rules.length) response.updatedPermissions = p.rules.map((s) => ({ ...s, destination: 'session' }));
+    } else {
+      response = { behavior: 'deny', message: 'O usuário negou este pedido pelo Claude Office.' };
+    }
+    this.write(run, { type: 'control_response', response: { subtype: 'success', request_id: requestId, response } });
+    run.permissions.delete(requestId);
+    this.office.act(id, { kind: decision === 'allow' ? 'allowed' : 'denied', tool: p.tool, text: p.text });
+    this.publishPermission(run);
   }
 
   emitTyping(run, done) {
@@ -229,7 +315,7 @@ export class Runner {
   closeIdle() {
     const now = Date.now();
     for (const run of this.runs.values()) {
-      if (!run.busy && now - run.lastActive > IDLE_CLOSE_MS) run.child.stdin.end();
+      if (!run.busy && now - run.lastActive > IDLE_CLOSE_MS) { run.closing = true; run.child.stdin.end(); }
     }
   }
 

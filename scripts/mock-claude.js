@@ -26,6 +26,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let started = false;
 let interrupted = false;
+const askPermissions = args.includes('--permission-prompt-tool');
+const waitingPermission = new Map(); // request_id -> resolve
+
+// Igual ao CLI real: pergunta pelo stdout e espera um control_response no stdin.
+function askPermission(tool, input) {
+  const requestId = randomUUID();
+  out({ type: 'control_request', request_id: requestId, request: { subtype: 'can_use_tool', tool_name: tool, display_name: tool, input, description: input.description,
+    permission_suggestions: [{ type: 'addRules', rules: [{ toolName: tool, ruleContent: `${input.command} *` }], behavior: 'allow', destination: 'localSettings' }] } });
+  return new Promise((resolve) => waitingPermission.set(requestId, resolve));
+}
 let queue = Promise.resolve();
 
 async function stream(kind, text) {
@@ -50,6 +60,17 @@ async function turn(text) {
   await sleep(900);
   if (interrupted) return finish(true);
   log({ type: 'assistant', message: { model: 'mock', role: 'assistant', content: [{ type: 'tool_use', id: randomUUID(), name: 'Bash', input: { command: 'npm test' } }] } });
+  if (askPermissions) {
+    const decision = await askPermission('Bash', { command: 'npm test', description: 'Rodar os testes' });
+    if (interrupted) return finish(true);
+    if (decision.behavior !== 'allow') {
+      log({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', is_error: true, content: decision.message || 'negado' }] } });
+      const answer = 'Tudo bem, não rodei os testes porque você negou.';
+      await stream('text', answer);
+      log({ type: 'assistant', message: { model: 'mock', role: 'assistant', stop_reason: 'end_turn', content: [{ type: 'text', text: answer }] } });
+      return finish(false);
+    }
+  }
   await sleep(900);
   const answer = `Recebi: "${text}". Li o README e rodei os testes: está tudo certo por aqui.`;
   await stream('text', answer);
@@ -76,7 +97,18 @@ process.stdin.on('data', (c) => {
       started = true;
       out({ type: 'system', subtype: 'init', session_id: sessionId, cwd, tools: ['Read', 'Bash'] });
     }
-    if (o.type === 'control_request' && o.request?.subtype === 'interrupt') { interrupted = true; continue; }
+    if (o.type === 'control_request' && o.request?.subtype === 'interrupt') {
+      interrupted = true;
+      for (const [rid, resolve] of waitingPermission) { out({ type: 'control_cancel_request', request_id: rid }); resolve({ behavior: 'deny' }); }
+      waitingPermission.clear();
+      continue;
+    }
+    if (o.type === 'control_response') {
+      const rid = o.response?.request_id;
+      waitingPermission.get(rid)?.(o.response?.response || {});
+      waitingPermission.delete(rid);
+      continue;
+    }
     if (o.type === 'user') queue = queue.then(() => turn(String(o.message?.content ?? '')));
   }
 });

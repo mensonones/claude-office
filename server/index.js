@@ -5,6 +5,7 @@
 //   POST /api/agents                inicia um agente numa sala
 //   POST /api/agents/:id/message    manda mensagem (retoma a sessão se o processo fechou)
 //   POST /api/agents/:id/stop       interrompe o turno atual
+//   POST /api/agents/:id/permission responde a um pedido de permissão (allow/deny)
 import http from 'node:http';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
@@ -46,7 +47,7 @@ let runner = null;
 if (DEMO) startDemo(office);
 else {
   // O runner vem antes do watcher para que agentes criados pelo mapa já nasçam controláveis.
-  runner = new Runner(office, { bin: CLAUDE_BIN, dataDir: DATA });
+  runner = new Runner(office, { bin: CLAUDE_BIN, dataDir: DATA, maxLive: Number(process.env.CLAUDE_OFFICE_MAX_AGENTS || 4) });
   watcher = new TranscriptWatcher(office, {
     projectsDir: PROJECTS, windowMs: HOURS * 3600_000, pinnedFile: path.join(DATA, 'rooms.json'),
   });
@@ -136,10 +137,13 @@ async function api(req, res, url) {
       const tempId = runner.start({ roomId: body.roomId, prompt: body.prompt, mode: body.mode, name: body.name });
       return json(res, 202, { tempId });
     }
-    const m = url.pathname.match(/^\/api\/agents\/([\w-]+)\/(message|stop)$/);
+    const m = url.pathname.match(/^\/api\/agents\/([\w-]+)\/(message|stop|permission)$/);
     if (!m) return json(res, 404, { error: 'Rota desconhecida.' });
-    if (m[2] === 'message') runner.message(m[1], body.text);
-    else runner.stop(m[1]);
+    if (m[2] === 'message') await runner.message(m[1], body.text);
+    else if (m[2] === 'permission') {
+      if (body.decision !== 'allow' && body.decision !== 'deny') return json(res, 400, { error: 'Decisão inválida.' });
+      runner.answer(m[1], String(body.requestId || ''), body.decision, !!body.remember);
+    } else runner.stop(m[1]);
     return json(res, 202, { ok: true });
   } catch (err) {
     return json(res, 400, { error: err.message });

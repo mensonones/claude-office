@@ -136,6 +136,19 @@ input[type="checkbox"] { accent-color: var(--accent); margin: 0; }
 }
 .add-agent:hover { color: var(--accent); border-color: var(--accent); }
 
+.perm {
+  display: grid; gap: 6px; margin-top: 10px; padding: 10px;
+  background: #2a2412; border: 1px solid #6b5418; border-radius: 8px;
+}
+.perm-title { font-weight: 600; color: #fbbf24; font-size: 13px; }
+.perm-target {
+  display: block; background: var(--bg); border-radius: 5px; padding: 6px 8px;
+  font: 12px ui-monospace, "Cascadia Code", Consolas, monospace; color: #e7e9ee;
+  white-space: pre-wrap; word-break: break-all; max-height: 120px; overflow: auto;
+}
+.perm-desc, .perm-queued { color: var(--muted); font-size: 12px; }
+.perm-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
 .chat { display: grid; gap: 6px; margin-top: 10px; }
 .chat textarea, .pin-row input, #new-agent textarea, #new-agent input, #new-agent select {
   width: 100%;

@@ -65,16 +65,23 @@ O mapa também cria os próprios agentes. Não precisa abrir o Claude: basta o s
 2. **Sala:** em **Salas → Adicionar pasta como sala**, cole o caminho de um projeto. A pasta vira uma
    sala fixa (📌), e as worktrees do mesmo repositório aparecem junto.
 3. **Agente:** clique em **+ agente** na sala, escreva a tarefa e escolha as permissões:
-   - **Aceitar edições** (padrão): edita arquivos sozinho; comandos que precisariam de aprovação são negados.
-   - **Automático**: um classificador aprova ou nega cada ação.
+   - **Aceitar edições** (padrão): edita arquivos sozinho; comandos pedem sua aprovação no mapa.
+   - **Perguntar**: edições e comandos pedem sua aprovação no mapa.
+   - **Automático**: um classificador decide; só os casos duvidosos chegam a você.
    - **Só planejar**: lê e propõe, não altera nada.
-   - **Restrito**: nega tudo que precisaria de aprovação.
 4. **Conversa:** o agente entra pelo elevador e já vem selecionado. No painel você manda mensagens
    (Enter envia) e usa **Parar** para interromper o turno atual. O texto e o raciocínio aparecem
    no balão enquanto são escritos.
+5. **Permissões:** quando o agente precisa de aprovação, ele levanta a mão (✋ com o comando no
+   balão), e o painel dele mostra o pedido com **Permitir**, **Permitir nesta sessão** e **Negar**.
+   "Nesta sessão" usa a regra que o próprio Claude Code sugere (por exemplo `mkdir caixa-a *`),
+   só enquanto o processo do agente estiver aberto. Nada é gravado nos arquivos de configuração.
+   Se você estiver olhando outro agente, um aviso aparece no canto da tela.
 
-Como funciona: o servidor roda `claude -p --input-format stream-json --output-format stream-json`
-na pasta da sala, com o seu login, e conversa com ele pelo stdin. Ferramentas e falas continuam
+Como funciona: o servidor roda `claude -p --input-format stream-json --output-format stream-json
+--permission-prompt-tool stdio` na pasta da sala, com o seu login, e conversa com ele pelo stdin.
+Os pedidos de permissão chegam como `control_request` (`can_use_tool`) e são respondidos com
+`control_response`, o mesmo protocolo que o Agent SDK usa. Ferramentas e falas continuam
 vindo do transcript, como em qualquer sessão. Um processo parado há 15 minutos é fechado, e a
 sessão fica **retomável**: a próxima mensagem a continua com `--resume`. O mesmo vale depois de
 reiniciar o servidor. A lista dessas sessões e das salas fixadas fica em `data/` (fora do git).
@@ -84,6 +91,9 @@ Limites:
 - Só sessões **criadas pelo mapa** aceitam mensagens. Sessões abertas no app ou no terminal
   continuam só de leitura, porque dois programas escrevendo na mesma sessão podem corrompê-la.
 - O agente usa o seu plano do Claude, como se você rodasse `claude` no terminal.
+- Cada agente aberto é um processo do claude com ~200 MB. O mapa mantém no máximo **4** ao mesmo
+  tempo (`CLAUDE_OFFICE_MAX_AGENTS`). Para abrir mais um, fecha o ocioso mais antigo, que continua
+  retomável. Se todos estiverem trabalhando, ele avisa.
 - O servidor precisa ficar aberto: fechar o servidor encerra os agentes, que continuam retomáveis.
 - As rotas de controle só aceitam pedidos JSON da própria página (checagem de Host e de Origin).
 
@@ -140,6 +150,13 @@ hooks/forward.js  ponte hook → servidor
 scripts/install-hooks.js
 ```
 
+## Desempenho
+
+Medido com sessões reais: o servidor usa ~60 MB e ~0,5% de CPU ocioso, e cada quadro do mapa
+leva 0,2–0,3 ms, inclusive com 30 agentes (o limite para 60 fps é 16,7 ms). Quando nada se mexe,
+o mapa desenha só 8 vezes por segundo, e com a aba escondida o navegador pausa a animação. O peso
+real são os processos do `claude`, cerca de 200 MB cada.
+
 ## Arte e créditos
 
 Personagens e móveis vêm de dois pacotes da [Kenney](https://kenney.nl), licença
@@ -155,7 +172,6 @@ que mostra cada tile com a coordenada dele.
 
 ## Ideias para depois
 
-- Aprovar ou negar permissões pelo balão ✋ (via `--permission-prompt-tool`).
 - Criar uma worktree nova pelo mapa ("Nova sala") já com um agente dentro.
 - "Continuar no mapa" para sessões do app/terminal, criando uma ramificação com `--fork-session`.
 - Sprites desenhados à mão (trocar `art.js`), móveis por tipo de projeto, som ambiente.

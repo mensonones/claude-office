@@ -13,6 +13,8 @@ const connEl = document.getElementById('conn');
 
 const world = new World();
 let staticLayer = buildStatic(world);
+let dirty = true; // algo mudou e precisa ser desenhado já
+const invalidate = () => { dirty = true; };
 const cam = { x: 0, y: 0, z: 2 };
 let userMoved = false;
 let config = { hours: 3, demo: false };
@@ -23,11 +25,12 @@ let pendingFocus = null;
 
 const crew = new Crew(world, view, {
   onLayout: () => {
+    invalidate();
     staticLayer = buildStatic(world);
     if (pendingFocus && world.byId.has(pendingFocus)) { focusRoom(pendingFocus); pendingFocus = null; }
     else if (!userMoved) fit();
   },
-  onChange: () => { panel?.schedule(); updateStats(); },
+  onChange: () => { panel?.schedule(); updateStats(); invalidate(); },
 });
 
 // ---------- ações que falam com o servidor ----------
@@ -54,7 +57,7 @@ const pendingRuns = new Set(); // tempIds de agentes iniciados por esta aba
 
 const panel = new Panel(document.getElementById('panel'), crew, view, {
   getConfig: () => config,
-  onSelect: (id) => { panel.select(id); },
+  onSelect: (id) => { panel.select(id); invalidate(); },
   onFollow: (on) => { if (on) userMoved = true; },
   onFocusRoom: (id) => {
     if (world.byId.has(id)) focusRoom(id);
@@ -69,6 +72,8 @@ const panel = new Panel(document.getElementById('panel'), crew, view, {
   onUnpin: (roomId) => post('/api/rooms/unpin', { roomId }),
   onSend: (id, text) => post(`/api/agents/${encodeURIComponent(id)}/message`, { text }),
   onStop: (id) => post(`/api/agents/${encodeURIComponent(id)}/stop`, {}),
+  onPermission: (id, requestId, decision, remember) =>
+    post(`/api/agents/${encodeURIComponent(id)}/permission`, { requestId, decision, remember }),
 });
 
 // Janela "Novo agente".
@@ -147,6 +152,7 @@ function bestCols(n) {
 world.colsFor = bestCols;
 
 function frameBox(b, maxZoom = MAX_ZOOM) {
+  invalidate();
   const a = freeArea();
   cam.z = Math.max(0.4, Math.min(maxZoom, Math.min(a.w / (b.w * T), a.h / (b.h * T))));
   cam.x = (b.x + b.w / 2) * T - (a.x + a.w / 2) / cam.z;
@@ -177,6 +183,7 @@ function focusRoom(id) {
 
 let relayoutTimer = null;
 function resize() {
+  invalidate(); // mudar o tamanho do canvas apaga o que estava desenhado
   const dpr = window.devicePixelRatio || 1;
   const { w, h } = viewSize();
   canvas.width = Math.round(w * dpr);
@@ -461,12 +468,37 @@ function drawOverlay(t) {
   }
 }
 
+// Quando nada se mexe, desenha só 8 vezes por segundo (o bastante para os LEDs e o "z z"),
+// em vez de 60. Qualquer evento, movimento de câmera ou agente ativo volta para 60.
+const CALM_INTERVAL_MS = 125;
+let lastDraw = 0;
+for (const ev of ['pointermove', 'pointerdown', 'pointerup', 'wheel', 'dblclick']) {
+  canvas.addEventListener(ev, invalidate, { passive: true });
+}
+
+function lively() {
+  if (dirty || panel.follow || crew.particles.length) return true;
+  for (const s of crew.sprites.values()) {
+    if (s.offstage) continue;
+    if (s.path.length || s.alpha < 1 || s.leaving || s.queue.length || s.bubble || s.busy) return true;
+    const st = s.data.status;
+    if (st === 'working' || st === 'thinking' || st === 'waiting') return true;
+  }
+  return false;
+}
+
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   const t = now / 1000;
   crew.update(dt);
+  if (!lively() && now - lastDraw < CALM_INTERVAL_MS) {
+    requestAnimationFrame(frame);
+    return;
+  }
+  dirty = false;
+  lastDraw = now;
 
   if (panel.follow && panel.selected) {
     const s = crew.sprites.get(panel.selected);
@@ -516,11 +548,21 @@ function updateStats() {
   statsEl.classList.toggle('alert', count('waiting') > 0);
 }
 
+// Aviso quando um agente do mapa pede permissão e você está olhando outro.
+const seenPermissions = new Set();
+function notifyPermission(agent) {
+  const req = agent.permission;
+  if (!req || seenPermissions.has(req.requestId)) return;
+  seenPermissions.add(req.requestId);
+  if (panel.selected !== agent.id) toast(`✋ ${agent.name} quer usar ${req.tool}. Clique no agente para responder.`, 'info', 8000);
+}
+
 function connect() {
   const es = new EventSource('/events');
   es.onopen = () => { connEl.textContent = config.demo ? 'ao vivo · demonstração' : 'ao vivo'; connEl.className = 'conn on'; };
   es.onerror = () => { connEl.textContent = 'reconectando…'; connEl.className = 'conn off'; };
   es.onmessage = (e) => {
+    invalidate();
     const ev = JSON.parse(e.data);
     switch (ev.t) {
       case 'snapshot':
@@ -531,7 +573,10 @@ function connect() {
         break;
       case 'room': crew.room(ev.room); break;
       case 'room-remove': crew.roomRemove(ev.id); break;
-      case 'agent': crew.agent(ev.agent, ev.log); break;
+      case 'agent':
+        crew.agent(ev.agent, ev.log);
+        notifyPermission(ev.agent);
+        break;
       case 'agent-remove': crew.remove(ev.id); break;
       case 'act': crew.act(ev.agentId, ev.act, ev.status); break;
       case 'status': crew.status(ev.agentId, ev.status, ev.text); break;

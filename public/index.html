@@ -45,10 +45,10 @@
       <input id="new-agent-name" type="text" maxlength="50" placeholder="usa o começo da tarefa se ficar vazio">
       <label for="new-agent-mode">Permissões</label>
       <select id="new-agent-mode">
-        <option value="acceptEdits">Aceitar edições: edita arquivos sozinho, outros comandos ficam bloqueados</option>
-        <option value="auto">Automático: um classificador aprova ou nega cada ação</option>
+        <option value="acceptEdits">Aceitar edições: edita sozinho; comandos pedem sua aprovação no mapa</option>
+        <option value="default">Perguntar: edições e comandos pedem sua aprovação no mapa</option>
+        <option value="auto">Automático: um classificador decide; só os casos duvidosos chegam a você</option>
         <option value="plan">Só planejar: lê e propõe, não altera nada</option>
-        <option value="default">Restrito: nega tudo que precisaria de aprovação</option>
       </select>
       <p class="dialog-note">O agente roda o <code>claude</code> instalado nesta máquina, com o seu login, dentro da pasta da sala.</p>
       <p class="chat-error" id="new-agent-error"></p>

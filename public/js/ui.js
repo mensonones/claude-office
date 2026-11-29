@@ -29,6 +29,8 @@ function describe(act) {
     case 'error': return ['⚠️', act.text || 'erro'];
     case 'wait': return ['✋', act.text || 'esperando você'];
     case 'interrupt': return ['⏹', 'interrompido por você'];
+    case 'allowed': return ['✅', `você permitiu ${act.tool || ''}: ${act.text || ''}`];
+    case 'denied': return ['🚫', `você negou ${act.tool || ''}: ${act.text || ''}`];
     default: return ['•', act.text || act.kind];
   }
 }
@@ -48,8 +50,9 @@ export class Panel {
     // O detalhe tem três partes; a do chat é criada uma vez só para não perder o que você digita.
     this.detailTop = el('div', 'detail-top');
     this.chat = this.buildChat();
+    this.perm = this.buildPermission();
     this.logBox = el('ol', 'log');
-    this.detail.append(this.detailTop, this.chat.box, this.logBox);
+    this.detail.append(this.detailTop, this.perm.box, this.chat.box, this.logBox);
     this.filters = el('details', 'filters');
     this.filterSummary = el('summary');
     this.filterCount = el('span', 'filter-count');
@@ -275,6 +278,54 @@ export class Panel {
     return { box, note, input, hint, stop, send, error, agentId: null };
   }
 
+  // Cartão "o agente quer fazer X": Permitir / Permitir nesta sessão / Negar.
+  buildPermission() {
+    const box = el('div', 'perm');
+    const title = el('div', 'perm-title');
+    const target = el('code', 'perm-target');
+    const desc = el('div', 'perm-desc');
+    const queued = el('div', 'perm-queued');
+    const actions = el('div', 'perm-actions');
+    const allow = el('button', 'btn primary', 'Permitir');
+    const remember = el('button', 'btn', 'Permitir nesta sessão');
+    remember.title = 'Permite este tipo de comando até o agente ser fechado';
+    const deny = el('button', 'btn danger', 'Negar');
+    const error = el('div', 'chat-error');
+    for (const b of [allow, remember, deny]) b.type = 'button';
+    actions.append(allow, remember, deny);
+    box.append(title, target, desc, queued, actions, error);
+    box.hidden = true;
+    const perm = { box, title, target, desc, queued, remember, error, agentId: null, requestId: null };
+    const answer = async (decision, rememberIt = false) => {
+      if (!perm.agentId || !perm.requestId) return;
+      for (const b of [allow, remember, deny]) b.disabled = true;
+      const res = await this.onPermission(perm.agentId, perm.requestId, decision, rememberIt);
+      for (const b of [allow, remember, deny]) b.disabled = false;
+      error.textContent = res.ok ? '' : res.error;
+    };
+    allow.addEventListener('click', () => answer('allow'));
+    remember.addEventListener('click', () => answer('allow', true));
+    deny.addEventListener('click', () => answer('deny'));
+    return perm;
+  }
+
+  updatePermission(s) {
+    const p = this.perm;
+    const req = s.data.permission;
+    if (!req || s.data.control !== 'live') { p.box.hidden = true; p.requestId = null; return; }
+    if (p.requestId !== req.requestId) p.error.textContent = '';
+    p.box.hidden = false;
+    p.agentId = s.id;
+    p.requestId = req.requestId;
+    p.title.textContent = `✋ Quer usar ${req.tool}`;
+    p.target.textContent = req.text;
+    p.desc.textContent = req.description || '';
+    p.desc.hidden = !req.description;
+    p.queued.textContent = req.queued ? `+${req.queued} pedido(s) na fila` : '';
+    p.queued.hidden = !req.queued;
+    p.remember.hidden = !req.canRemember;
+  }
+
   updateChat(s) {
     const c = this.chat;
     if (c.agentId !== s.id) { c.agentId = s.id; c.input.value = ''; c.error.textContent = ''; }
@@ -290,7 +341,7 @@ export class Panel {
       return;
     }
     c.note.hidden = true;
-    const busy = s.data.status === 'working' || s.data.status === 'thinking';
+    const busy = ['working', 'thinking', 'waiting'].includes(s.data.status);
     c.hint.textContent = control === 'live' ? (busy ? 'trabalhando…' : 'conectado') : 'a sessão será retomada ao enviar';
     c.stop.hidden = !(control === 'live' && busy);
   }
@@ -299,6 +350,7 @@ export class Panel {
     const s = this.selected && this.crew.sprites.get(this.selected);
     if (!s) { this.detail.hidden = true; this.chat.agentId = null; return; }
     this.detail.hidden = false;
+    this.updatePermission(s);
     this.updateChat(s);
     const d = s.data;
     const st = STATUS[d.status] || STATUS.idle;
