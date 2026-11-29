@@ -7,11 +7,13 @@ import { spawn, execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export const MODES = ['acceptEdits', 'auto', 'plan', 'default'];
 const IDLE_CLOSE_MS = 15 * 60_000;
 const TYPING_THROTTLE_MS = 120;
 const STOP_GRACE_MS = 4000;
+const MCP_SCRIPT = fileURLToPath(new URL('./office-mcp.js', import.meta.url));
 
 const clip = (s, n) => {
   s = String(s ?? '').replace(/\s+/g, ' ').trim();
@@ -32,9 +34,10 @@ function cleanEnv() {
 }
 
 export class Runner {
-  constructor(office, { bin = 'claude', dataDir, watcher = null, maxLive = 4 }) {
+  constructor(office, { bin = 'claude', dataDir, watcher = null, maxLive = 4, mcpUrl = null }) {
     this.maxLive = Math.max(1, maxLive);
     this.office = office;
+    this.mcpUrl = mcpUrl;
     // Script de teste com caminho relativo: resolve agora, porque o agente roda na pasta da sala.
     this.bin = bin.endsWith('.js') ? path.resolve(bin) : bin;
     this.watcher = watcher;
@@ -147,12 +150,19 @@ export class Runner {
       '--include-partial-messages', '--permission-mode', mode, '--permission-prompt-tool', 'stdio'];
     if (resume) args.push('--resume', resume);
     if (fork) args.push('--fork-session');
+    const mcpKey = this.mcpUrl && !review ? randomUUID() : null;
+    if (mcpKey) args.push('--mcp-config', JSON.stringify({ mcpServers: {
+      'claude-office': {
+        command: process.execPath, args: [MCP_SCRIPT],
+        env: { CLAUDE_OFFICE_MCP_URL: this.mcpUrl, CLAUDE_OFFICE_MCP_KEY: mcpKey },
+      },
+    } }));
     // Para testes: CLAUDE_OFFICE_CLAUDE_BIN pode apontar para um script .js (roda com o node).
     const [cmd, cmdArgs] = this.bin.endsWith('.js') ? [process.execPath, [this.bin, ...args]] : [this.bin, args];
     const child = spawn(cmd, cmdArgs, { cwd, env: cleanEnv(), windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
     const run = {
       // Numa cópia, o id só chega no init (é novo); numa retomada, já é o da sessão.
-      tempId: randomUUID(), child, cwd, roomId, mode, name, review, sessionId: fork ? null : resume, forkOf: fork ? resume : null,
+      tempId: randomUUID(), child, cwd, roomId, mode, name, review, mcpKey, sessionId: fork ? null : resume, forkOf: fork ? resume : null,
       busy: false, pending: '', stderr: '', lastActive: Date.now(), typing: null, typingTimer: null,
       permissions: new Map(), // requestId -> pedido de permissão esperando você
     };

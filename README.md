@@ -57,6 +57,14 @@ Após 15 minutos de inatividade ou um reinício do servidor, o agente fica retom
 
 Abra o painel de uma sessão e clique em **Enviar a outro agente**. Escolha um agente disponível do mapa, selecione **Mensagem** ou **Pedido de revisão** e escreva o que ele precisa saber. O envio inclui o nome da sessão de origem e a sala, além da branch quando disponível. A resposta aparece no painel do destinatário. Use o campo de texto para indicar os arquivos ou commits que ele deve revisar.
 
+### Quadro de tarefas e revisão
+
+Abra **Tarefas** no topo. Escolha a sala, descreva a tarefa e adicione à fila. Um agente conectado e livre naquela sala recebe a próxima tarefa. O quadro acompanha o turno e sinaliza falhas ou interrupções para você decidir se deseja recolocar a tarefa na fila. A fila é salva em `data/tasks.json`.
+
+Marque **Revisar com outro agente ao terminar** para iniciar uma revisão opcional em modo **Só planejar** depois de um turno bem-sucedido. O revisor recebe um resumo da tarefa e as alterações Git disponíveis da sala. O parecer aparece no quadro. A revisão precisa de uma vaga para iniciar outro processo do Claude Code. Quando o diff é grande demais, o quadro informa que a revisão foi pulada.
+
+Os agentes do mapa recebem as ferramentas MCP `listar_colegas`, `enviar_mensagem` e `pedir_revisao`. Mensagens e pedidos gerados por agentes chegam em **Tarefas → Mensagens dos agentes**. Você pode aprovar o envio ou dispensar o pedido. Pedidos pendentes ficam em memória e expiram em uma hora.
+
 ### Revisar alterações da sala
 
 **Ver diff** abre os arquivos alterados para leitura. **Alterações locais** separa o que está preparado para commit do que ainda está fora dele. Arquivos novos aparecem pelo nome. **Commits** compara a worktree com a branch da pasta principal, ou a pasta principal com seu upstream. Abra o arquivo na lista para ver as linhas adicionadas e removidas.

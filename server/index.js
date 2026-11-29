@@ -23,6 +23,7 @@ import { handleHook } from './hooks.js';
 import { startDemo } from './demo.js';
 import { Runner, MODES } from './runner.js';
 import { GitStatus } from './gitstatus.js';
+import { Collaboration } from './collaboration.js';
 import { Tasks } from './tasks.js';
 import { openFolder } from './open.js';
 import { roomDiff } from './git.js';
@@ -55,10 +56,15 @@ const CLAUDE_BIN = process.env.CLAUDE_OFFICE_CLAUDE_BIN || 'claude';
 let watcher = null;
 let runner = null;
 let tasks = null;
+let collaboration = null;
 if (DEMO) startDemo(office);
 else {
   // O runner vem antes do watcher para que agentes criados pelo mapa já nasçam controláveis.
-  runner = new Runner(office, { bin: CLAUDE_BIN, dataDir: DATA, maxLive: Number(process.env.CLAUDE_OFFICE_MAX_AGENTS || 4) });
+  runner = new Runner(office, {
+    bin: CLAUDE_BIN, dataDir: DATA, maxLive: Number(process.env.CLAUDE_OFFICE_MAX_AGENTS || 4),
+    mcpUrl: `http://127.0.0.1:${PORT}/api/office-mcp`,
+  });
+  collaboration = new Collaboration(office, runner);
   watcher = new TranscriptWatcher(office, {
     projectsDir: PROJECTS, windowMs: HOURS * 3600_000, pinnedFile: path.join(DATA, 'rooms.json'),
   });
@@ -139,6 +145,18 @@ async function api(req, res, url) {
   let body;
   try { body = JSON.parse(await readBody(req, 200_000) || '{}'); } catch { return json(res, 400, { error: 'JSON inválido.' }); }
   try {
+    if (url.pathname === '/api/office-mcp') {
+      const authorization = req.headers.authorization;
+      const run = [...runner.runs.values()].find((item) =>
+        item.mcpKey && !item.closing && authorization === `Bearer ${item.mcpKey}`);
+      if (req.headers.origin || !run) return json(res, 403, { error: 'Processo não autorizado.' });
+      return json(res, 200, collaboration.call(run, body.name, body.arguments));
+    }
+    if (url.pathname === '/api/collaboration/inbox') return json(res, 200, { inbox: collaboration.inbox() });
+    if (url.pathname === '/api/collaboration/resolve') {
+      await collaboration.resolve(body.id, body.decision);
+      return json(res, 200, { ok: true });
+    }
     if (url.pathname === '/api/tasks/list') return json(res, 200, { tasks: tasks.items });
     if (url.pathname === '/api/tasks') return json(res, 201, { task: tasks.create(body) });
     if (url.pathname === '/api/tasks/update') {

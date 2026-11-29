@@ -115,12 +115,15 @@ taskToggle.addEventListener('click', () => {
 taskBoard.addEventListener('close', () => clearInterval(taskTimer));
 
 async function refreshTasks() {
-  const result = await post('/api/tasks/list', {});
+  const [result, messages] = await Promise.all([
+    post('/api/tasks/list', {}), post('/api/collaboration/inbox', {}),
+  ]);
   if (!taskBoard.open) return;
   if (!result.ok) { taskStatus.textContent = result.error; return; }
-  const signature = JSON.stringify(result.tasks);
+  const signature = JSON.stringify([result.tasks, messages]);
   if (taskSignature === signature) return;
   taskSignature = signature;
+  renderInbox(messages);
   const columns = document.getElementById('task-columns');
   columns.replaceChildren();
   for (const [status, title] of Object.entries({ queued: 'Na fila', working: 'Em andamento', attention: 'Precisa de atenção', done: 'Concluída' })) {
@@ -145,6 +148,31 @@ async function refreshTasks() {
     }
     columns.append(section);
   }
+}
+
+function renderInbox(result) {
+  const inbox = document.getElementById('task-inbox');
+  inbox.replaceChildren();
+  if (!result.ok) { inbox.append(mergeEl('p', 'chat-error', result.error)); return; }
+  if (!result.inbox.length) inbox.append(mergeEl('p', 'muted', 'Nenhum pedido pendente.'));
+  for (const item of result.inbox) {
+    const card = mergeEl('article', 'task-card');
+    card.append(mergeEl('strong', null, item.kind === 'review' ? 'Pedido de revisão' : 'Mensagem'));
+    card.append(mergeEl('p', 'muted', `${item.sourceName} → ${item.targetName}${item.targetRoom ? ' / ' + item.targetRoom : ''}`));
+    card.append(mergeEl('p', 'task-review-text', item.text));
+    const actions = mergeEl('div', 'diff-controls');
+    actions.append(inboxAction(item.id, 'send', 'Aprovar envio'), inboxAction(item.id, 'dismiss', 'Dispensar'));
+    card.append(actions);
+    inbox.append(card);
+  }
+}
+
+function inboxAction(id, decision, label) {
+  return mergeButton(label, '', async () => {
+    const result = await post('/api/collaboration/resolve', { id, decision });
+    taskStatus.textContent = result.ok ? '' : result.error;
+    refreshTasks();
+  });
 }
 
 function taskAction(id, action, label) {
@@ -1040,6 +1068,16 @@ function connect() {
         for (const a of ev.agents) lastStatus.set(a.id, a.status);
         break;
       case 'usage': renderUsage(ev.usage); break;
+      case 'collaboration-pending':
+        if (taskBoard.open) refreshTasks();
+        else toast('Um agente enviou um pedido para aprovação em Tarefas.');
+        break;
+      case 'collaboration-sent': {
+        const from = crew.sprites.get(ev.from);
+        const to = crew.sprites.get(ev.to);
+        if (from && to && !from.offstage && !to.offstage && !reduceMotion.matches) crew.envelope(from, to);
+        break;
+      }
       case 'room': crew.room(ev.room); break;
       case 'room-remove': crew.roomRemove(ev.id); break;
       case 'agent':
