@@ -74,6 +74,8 @@ Faça login uma vez no CLI com `claude auth login`. Depois, em **Salas**, clique
 | **Automático** | O Claude Code avalia as ações e encaminha os casos que precisam da sua decisão. |
 | **Só planejar** | O agente lê e propõe um plano. |
 
+O agente do mapa é o mesmo `claude` do terminal, com o seu login e as suas configurações: carrega os plugins ativos, as skills, os subagentes e os seus servidores MCP. Para chamar um deles, digite `/` no começo da tarefa ou da mensagem. Aparece um menu com os comandos que o Claude Code oferece naquela pasta, como `/argus:review` e as suas skills, cada um com a descrição. Filtre digitando, use as setas e escolha com **Enter** ou **Tab**; **Esc** fecha o menu. Para montar a lista, o servidor abre o `claude` na pasta só para perguntar os comandos, sem mandar nada ao modelo e sem gravar sessão, e guarda a resposta por 10 minutos. Plugins instalados depois aparecem quando a lista expira ou quando o servidor reinicia.
+
 No painel, **Enter** envia uma mensagem e **Parar** interrompe o turno atual. Quando você envia mensagens seguidas, a sessão processa uma por vez. Se o processo encerrar, a fila em memória é descartada. Quando chega um pedido de permissão, escolha **Permitir**, **Permitir nesta sessão** (quando disponível) ou **Negar**. A permissão para a sessão vale enquanto o processo estiver aberto.
 
 Sessões abertas no app ou no terminal aparecem para acompanhamento. Para conversar com uma delas pelo painel, use **Continuar no mapa**. O Claude Code cria outra sessão com o histórico existente e um ID novo, preservando a original.

@@ -10,6 +10,7 @@ import { setupWorkflows } from './workflows.js';
 import { setupRadio, radioState } from './radio.js';
 import { stackImage, onStackImage } from './stack.js';
 import { lightAt, setupAmbience } from './ambience.js';
+import { attachCommandMenu } from './commands.js';
 
 const canvas = document.getElementById('view');
 const ctx = canvas.getContext('2d');
@@ -105,6 +106,7 @@ const panel = new Panel(document.getElementById('panel'), crew, view, {
   },
   onUnpin: (roomId) => post('/api/rooms/unpin', { roomId }),
   onListFolders: () => post('/api/folders', {}),
+  onListCommands: listCommands,
   onSend: (id, text) => post(`/api/agents/${encodeURIComponent(id)}/message`, { text }),
   onStop: (id) => post(`/api/agents/${encodeURIComponent(id)}/stop`, {}),
   onFork: async (id, text, mode) => {
@@ -497,6 +499,9 @@ async function doMerge(roomId, btn) {
   });
 }
 
+// Comandos do Claude Code numa sala, para o menu do "/".
+function listCommands(roomId) { return post('/api/commands', { roomId }); }
+
 // Janela "Nova sala (worktree)".
 const roomDlg = document.getElementById('new-room');
 let roomDlgBase = null;
@@ -513,6 +518,9 @@ function openNewRoom(roomId) {
   if (!branch.value) branch.value = 'feat/';
   branch.focus();
 }
+attachCommandMenu(document.getElementById('new-room-prompt'), {
+  getRoomId: () => roomDlgBase, fetcher: listCommands, enabled: () => !!config?.canRun,
+});
 document.getElementById('new-room-cancel').addEventListener('click', () => roomDlg.close());
 document.getElementById('new-room-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -549,6 +557,9 @@ function openNewAgent(roomId) {
   dlg.showModal();
   document.getElementById('new-agent-prompt').focus();
 }
+attachCommandMenu(document.getElementById('new-agent-prompt'), {
+  getRoomId: () => dlgRoom, fetcher: listCommands, enabled: () => !!config?.canRun,
+});
 document.getElementById('new-agent-cancel').addEventListener('click', () => dlg.close());
 dlgForm.addEventListener('submit', async (e) => {
   e.preventDefault();

@@ -23,7 +23,7 @@ const clip = (s, n) => {
 // Variáveis que um processo herda quando o servidor é aberto de dentro de uma sessão do
 // Claude (app desktop, terminal). Passadas adiante, fariam o agente novo achar que é filho
 // daquela sessão. Quem abre o servidor num terminal comum não tem nenhuma delas.
-function cleanEnv() {
+export function cleanEnv() {
   const env = { ...process.env };
   const inherited = env.CLAUDECODE || env.CLAUDE_CODE_CHILD_SESSION;
   for (const k of Object.keys(env)) {

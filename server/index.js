@@ -7,7 +7,8 @@
 //   POST /api/agents/:id/stop       interrompe o turno atual
 //   POST /api/agents/:id/permission responde a um pedido de permissão (allow/deny)
 //   POST /api/agents/:id/fork       continua uma sessão do app/terminal como cópia (--fork-session)
-//   POST /api/folders               pastas e worktrees que o Claude Code conhece (para escolher salas)
+//   POST /api/commands              comandos e subagentes que o claude oferece na pasta da sala
+//   POST /api/folders             pastas e worktrees que o Claude Code conhece (para escolher salas)
 //   POST /api/rooms/open           abre a sala no VS Code ({app:'code'}) ou no gerenciador de arquivos
 //   POST /api/worktrees             cria worktree (sala nova) e, se vier tarefa, um agente nela
 //   POST /api/worktrees/remove      remove uma worktree limpa
@@ -22,7 +23,8 @@ import { Office } from './office.js';
 import { TranscriptWatcher } from './transcripts.js';
 import { handleHook } from './hooks.js';
 import { startDemo } from './demo.js';
-import { Runner, MODES } from './runner.js';
+import { Runner, MODES, cleanEnv } from './runner.js';
+import { CommandCatalog } from './commands.js';
 import { GitStatus } from './gitstatus.js';
 import { RoomStacks } from './stack.js';
 import { Collaboration } from './collaboration.js';
@@ -64,6 +66,7 @@ let tasks = null;
 let collaboration = null;
 let dependencies = null;
 let catalog = null;
+let commands = null;
 let checkRunning = false;
 
 async function runOfficeCheck(fn) {
@@ -87,6 +90,7 @@ else {
   runner.watcher = watcher;
   watcher.start();
   catalog = new FolderCatalog({ projectsDir: PROJECTS });
+  commands = new CommandCatalog({ bin: CLAUDE_BIN, env: cleanEnv });
   new GitStatus(office);
   new RoomStacks(office);
 }
@@ -241,6 +245,11 @@ async function api(req, res, url) {
       return json(res, 200, { ok: true });
     }
     if (url.pathname === '/api/folders') return json(res, 200, { folders: await catalog.list() });
+    if (url.pathname === '/api/commands') {
+      const room = office.rooms.get(String(body.roomId || ''));
+      if (!room) return json(res, 404, { error: 'Sala não encontrada.' });
+      return json(res, 200, await commands.list(room.path));
+    }
     if (url.pathname === '/api/rooms') {
       return json(res, 200, { roomId: watcher.pin(body.path) });
     }

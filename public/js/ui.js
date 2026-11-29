@@ -1,6 +1,7 @@
 // Painel lateral: lista de salas e agentes, e o histórico do agente selecionado.
 import { shortTool } from './crew.js';
 import { stackInfo } from './stack.js';
+import { attachCommandMenu } from './commands.js';
 
 const PANEL_STACK_MAX = 6; // logos ao lado do nome da sala no painel
 
@@ -68,7 +69,7 @@ export class Panel {
     this.root = root;
     this.crew = crew;
     this.view = view;
-    // onSelect, onFollow, onFocusRoom, onNewAgent, onPin, onUnpin, onListFolders, onSend, onStop, getConfig
+    // onSelect, onFollow, onFocusRoom, onNewAgent, onPin, onUnpin, onListFolders, onListCommands, onSend, onStop, getConfig
     Object.assign(this, actions);
     this.selected = null;
     this.follow = false;
@@ -405,7 +406,7 @@ export class Panel {
     const note = el('div', 'chat-note');
     const input = el('textarea');
     input.rows = 2;
-    input.placeholder = 'Mensagem para o agente… (Enter envia, Shift+Enter quebra linha)';
+    input.placeholder = 'Mensagem para o agente… (/ lista os comandos, Enter envia, Shift+Enter quebra linha)';
     const hint = el('span', 'chat-hint');
     const stop = el('button', 'btn danger', 'Parar');
     stop.type = 'button';
@@ -424,6 +425,11 @@ export class Panel {
     const actions = el('div', 'chat-actions');
     actions.append(hint, mode, stop, send);
     box.append(note, input, actions, error);
+    attachCommandMenu(input, {
+      getRoomId: () => this.crew.sprites.get(this.selected)?.data.roomId,
+      fetcher: (roomId) => this.onListCommands(roomId),
+      enabled: () => this.getConfig().canRun,
+    });
 
     const submit = async () => {
       const text = input.value.trim();
