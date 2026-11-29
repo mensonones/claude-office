@@ -39,7 +39,7 @@ async function post(url, body) {
   try {
     const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     const data = await res.json().catch(() => ({}));
-    return res.ok ? { ok: true, ...data } : { ok: false, error: data.error || `Erro ${res.status}` };
+    return res.ok ? { ...data, ok: true } : { ok: false, error: data.error || `Erro ${res.status}` };
   } catch {
     return { ok: false, error: 'Sem conexão com o servidor do mapa.' };
   }
@@ -65,6 +65,7 @@ const panel = new Panel(document.getElementById('panel'), crew, view, {
   },
   onNewAgent: (roomId) => openNewAgent(roomId),
   onNewRoom: (roomId) => openNewRoom(roomId),
+  onMerge: (roomId) => openMerge(roomId),
   onRemoveRoom: async (roomId) => {
     const room = crew.rooms.get(roomId);
     if (!room || !confirm(`Remover a worktree "${room.label}" do disco?\n\n${room.path}\n\nO git só remove se não houver alterações pendentes. A branch ${room.branch || ''} continua existindo.`)) return;
@@ -82,6 +83,115 @@ const panel = new Panel(document.getElementById('panel'), crew, view, {
   onPermission: (id, requestId, decision, remember) =>
     post(`/api/agents/${encodeURIComponent(id)}/permission`, { requestId, decision, remember }),
 });
+
+// Janela "Juntar na branch principal": prévia → confirmação → resultado.
+const mergeDlg = document.getElementById('merge-room');
+const mergeEl = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+};
+function mergeView({ title, sub, nodes, buttons }) {
+  document.getElementById('merge-title').textContent = title;
+  document.getElementById('merge-sub').textContent = sub || '';
+  document.getElementById('merge-content').replaceChildren(...nodes);
+  document.getElementById('merge-actions').replaceChildren(...buttons);
+  if (!mergeDlg.open) mergeDlg.showModal();
+}
+function mergeButton(text, cls, onClick) {
+  const b = mergeEl('button', `btn ${cls || ''}`, text);
+  b.type = 'button';
+  b.addEventListener('click', onClick);
+  return b;
+}
+const closeMerge = () => mergeDlg.close();
+// Agente do mapa nesta sala, para pedir que resolva conflitos.
+const roomAgent = (roomId) => [...crew.sprites.values()].find((s) => s.data.roomId === roomId && s.kind !== 'sub' && s.data.control && !s.leaving);
+
+async function openMerge(roomId) {
+  const room = crew.rooms.get(roomId);
+  if (!room) return;
+  mergeView({ title: 'Juntar na branch principal', sub: `${room.repo} / ${room.label}`, nodes: [mergeEl('p', 'dialog-note', 'Calculando o que entraria…')], buttons: [mergeButton('Fechar', '', closeMerge)] });
+  const p = await post('/api/worktrees/merge-preview', { roomId });
+  if (!p.ok) {
+    mergeView({ title: 'Juntar na branch principal', sub: room.label, nodes: [mergeEl('p', 'merge-err', p.error)], buttons: [mergeButton('Fechar', '', closeMerge)] });
+    return;
+  }
+  const nodes = [];
+  const blockers = [];
+  if (p.busy) blockers.push('Um agente ainda está trabalhando nesta sala. Espere ele terminar ou pare-o.');
+  if (p.dirtyWorktree.length) blockers.push(`A worktree tem ${p.dirtyWorktree.length} alteração(ões) não commitada(s): ${p.dirtyWorktree.slice(0, 5).join(', ')}${p.dirtyWorktree.length > 5 ? '…' : ''}. Elas não entrariam no merge: faça commit antes (ou peça ao agente).`);
+  if (p.dirtyMain.length) blockers.push(`A pasta principal (${p.target}) tem ${p.dirtyMain.length} alteração(ões) suas não commitada(s). Resolva lá antes de juntar.`);
+  if (!p.total) blockers.push(`Não há nada para juntar: ${p.branch} não tem commits novos em relação a ${p.target}.`);
+  for (const b of blockers) nodes.push(mergeEl('div', 'merge-warn', b));
+  if (p.total) {
+    const sec = mergeEl('div', 'merge-section');
+    sec.append(mergeEl('h3', null, `${p.total} commit(s) que entram em ${p.target}`));
+    const list = mergeEl('ul', 'merge-list');
+    for (const c of p.commits) list.append(mergeEl('li', null, c));
+    if (p.total > p.commits.length) list.append(mergeEl('li', null, `… e mais ${p.total - p.commits.length}`));
+    sec.append(list);
+    nodes.push(sec);
+  }
+  if (p.stat) {
+    const sec = mergeEl('div', 'merge-section');
+    sec.append(mergeEl('h3', null, 'Arquivos alterados'), mergeEl('pre', 'merge-stat', p.stat));
+    nodes.push(sec);
+  }
+  nodes.push(mergeEl('p', 'dialog-note', `O merge acontece na pasta principal (${p.mainPath}). Se houver conflito, nada é alterado lá.`));
+  const go = mergeButton(`Juntar em ${p.target}`, 'primary', () => doMerge(roomId, go));
+  go.disabled = blockers.length > 0;
+  mergeView({ title: 'Juntar na branch principal', sub: `${p.branch} → ${p.target}`, nodes, buttons: [mergeButton('Cancelar', '', closeMerge), go] });
+}
+
+async function doMerge(roomId, btn) {
+  const room = crew.rooms.get(roomId);
+  btn.disabled = true;
+  btn.textContent = 'Juntando…';
+  const r = await post('/api/worktrees/merge', { roomId });
+  if (!r.ok) {
+    mergeView({ title: 'Não deu para juntar', sub: room?.label, nodes: [mergeEl('p', 'merge-err', r.error)], buttons: [mergeButton('Fechar', '', closeMerge)] });
+    return;
+  }
+  if (r.conflicts) {
+    const agent = roomAgent(roomId);
+    const nodes = [
+      mergeEl('p', 'merge-err', `Conflito ao juntar ${r.branch} em ${r.target}. O merge foi desfeito: ${r.target} continua exatamente como estava.`),
+      mergeEl('div', 'merge-section'),
+    ];
+    nodes[1].append(mergeEl('h3', null, 'Arquivos em conflito'), mergeEl('pre', 'merge-stat', r.conflicts.join('\n')));
+    nodes.push(mergeEl('p', 'dialog-note', `O caminho comum é juntar ${r.target} dentro da worktree, resolver os conflitos lá e tentar de novo.`));
+    const buttons = [mergeButton('Fechar', '', closeMerge)];
+    if (agent) {
+      buttons.push(mergeButton('Pedir ao agente da sala', 'primary', async () => {
+        const text = `Faça merge da branch ${r.target} nesta branch (${r.branch}) e resolva os conflitos em: ${r.conflicts.join(', ')}. Rode os testes, faça commit quando terminar e me diga o que decidiu em cada conflito.`;
+        const res = await post(`/api/agents/${encodeURIComponent(agent.id)}/message`, { text });
+        closeMerge();
+        if (res.ok) { panel.select(agent.id); toast(`Pedi a "${agent.data.name}" para resolver os conflitos.`); }
+        else toast(res.error, 'error', 9000);
+      }));
+    }
+    mergeView({ title: 'Conflito', sub: `${r.branch} → ${r.target}`, nodes, buttons });
+    return;
+  }
+  const nodes = [mergeEl('p', 'merge-ok', `${r.total} commit(s) de ${r.branch} entraram em ${r.target}.`)];
+  if (r.output) nodes.push(mergeEl('pre', 'merge-stat', r.output.split('\n').slice(0, 20).join('\n')));
+  nodes.push(mergeEl('p', 'dialog-note', 'Se o trabalho desta sala acabou, você pode remover a worktree (a branch continua existindo).'));
+  mergeView({
+    title: 'Juntado',
+    sub: `${r.branch} → ${r.target}`,
+    nodes,
+    buttons: [
+      mergeButton('Remover a worktree', '', async () => {
+        const res = await post('/api/worktrees/remove', { roomId });
+        closeMerge();
+        toast(res.ok ? 'Worktree removida.' : res.error, res.ok ? 'info' : 'error', res.ok ? 4000 : 9000);
+      }),
+      mergeButton('Fechar', 'primary', closeMerge),
+    ],
+  });
+}
 
 // Janela "Nova sala (worktree)".
 const roomDlg = document.getElementById('new-room');

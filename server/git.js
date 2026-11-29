@@ -35,6 +35,46 @@ export async function removeWorktree(repoDir, dest) {
   throw new Error(r.err.replace(/^fatal:\s*/i, '') || 'O git não conseguiu remover a worktree.');
 }
 
+// ---- juntar uma worktree na branch principal ----
+
+async function changedFiles(dir) {
+  const r = await runFull(dir, ['status', '--porcelain']);
+  return r.ok ? r.out.split(/\r?\n/).filter(Boolean).map((l) => l.slice(3)) : [];
+}
+
+// O que entraria na branch principal se a branch da worktree fosse juntada agora.
+export async function mergePreview(mainDir, worktreeDir) {
+  const target = (await runFull(mainDir, ['symbolic-ref', '--short', '-q', 'HEAD'])).out;
+  const branch = (await runFull(worktreeDir, ['symbolic-ref', '--short', '-q', 'HEAD'])).out;
+  if (!target) throw new Error('A pasta principal do repositório não está numa branch (HEAD destacado).');
+  if (!branch) throw new Error('A worktree não está numa branch (HEAD destacado).');
+  const log = await runFull(mainDir, ['log', '--oneline', '--no-decorate', '-n', '30', `${target}..${branch}`]);
+  const total = await runFull(mainDir, ['rev-list', '--count', `${target}..${branch}`]);
+  const stat = await runFull(mainDir, ['diff', '--stat=80', '--stat-count=25', `${target}...${branch}`]);
+  return {
+    target,
+    branch,
+    commits: log.out ? log.out.split(/\r?\n/) : [],
+    total: Number(total.out) || 0,
+    stat: stat.out,
+    dirtyWorktree: await changedFiles(worktreeDir),
+    dirtyMain: await changedFiles(mainDir),
+  };
+}
+
+// Junta `branch` na branch checada na pasta principal. Em conflito, desfaz o merge
+// (a principal volta exatamente como estava) e devolve a lista de arquivos em conflito.
+export async function mergeBranch(mainDir, branch) {
+  const r = await runFull(mainDir, ['merge', '--no-edit', branch]);
+  if (r.ok) return { ok: true, output: r.out };
+  const conflicts = (await runFull(mainDir, ['diff', '--name-only', '--diff-filter=U'])).out.split(/\r?\n/).filter(Boolean);
+  if (conflicts.length) {
+    await runFull(mainDir, ['merge', '--abort']);
+    return { ok: false, conflicts };
+  }
+  throw new Error(r.err.replace(/^(fatal|error):\s*/i, '') || 'O git não conseguiu juntar as branches.');
+}
+
 export async function gitInfo(cwd) {
   const out = await run(cwd, ['rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir']);
   if (!out) return null;

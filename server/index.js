@@ -8,6 +8,8 @@
 //   POST /api/agents/:id/permission responde a um pedido de permissão (allow/deny)
 //   POST /api/worktrees             cria worktree (sala nova) e, se vier tarefa, um agente nela
 //   POST /api/worktrees/remove      remove uma worktree limpa
+//   POST /api/worktrees/merge-preview  o que entraria na branch principal
+//   POST /api/worktrees/merge       junta a branch da worktree na principal (desfaz se der conflito)
 import http from 'node:http';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
@@ -142,6 +144,12 @@ async function api(req, res, url) {
         tempId = runner.start({ roomId, prompt: body.prompt, mode: body.mode, name: body.name });
       }
       return json(res, 200, { roomId, tempId });
+    }
+    if (url.pathname === '/api/worktrees/merge-preview') {
+      return json(res, 200, await watcher.previewMerge(String(body.roomId || '')));
+    }
+    if (url.pathname === '/api/worktrees/merge') {
+      return json(res, 200, await watcher.mergeWorktree(String(body.roomId || '')));
     }
     if (url.pathname === '/api/worktrees/remove') {
       await watcher.deleteWorktree(String(body.roomId || ''));

@@ -91,6 +91,13 @@ projetos/
     feat-pagamento/          ← sala nova, branch feat/pagamento
 ```
 
+**⤴ juntar**, numa worktree, junta a branch dela na branch que está checada na pasta principal
+(normalmente `main`). Antes, mostra os commits que entram e os arquivos alterados. Recusa se a
+worktree ou a pasta principal tiverem alterações não commitadas, se um agente estiver trabalhando
+na sala ou se não houver nada novo. Em caso de conflito, o merge é desfeito na hora (a principal
+fica exatamente como estava) e, se houver um agente do mapa na sala, dá para pedir que ele junte a
+principal na branch dele e resolva os conflitos lá. Depois de juntar, a janela oferece remover a worktree.
+
 O 🗑 ao lado de uma worktree, na seção **Salas**, remove a pasta com `git worktree remove`. O git
 recusa se houver alterações não commitadas, e o mapa recusa se houver agente conectado. A branch
 continua existindo. O repositório principal nunca pode ser removido por ali.

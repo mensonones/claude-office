@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { roomKey } from './office.js';
-import { gitInfo, listWorktrees, validBranchName, addWorktree, removeWorktree } from './git.js';
+import { gitInfo, listWorktrees, validBranchName, addWorktree, removeWorktree, mergePreview, mergeBranch } from './git.js';
 
 const SUB_WINDOW_MS = 10 * 60_000;
 const MAX_WORKTREE_ROOMS = 12;
@@ -340,6 +340,33 @@ export class TranscriptWatcher {
     this.savePinned();
     for (const [k, v] of this.cwdMap) if (v === roomId) this.cwdMap.delete(k);
     this.office.removeRoom(roomId);
+  }
+
+  async worktreeContext(roomId) {
+    const room = this.office.rooms.get(roomId);
+    if (!room) throw new Error('Sala não encontrada.');
+    if (!room.isWorktree) throw new Error('Esta sala é o repositório principal; só worktrees podem ser juntadas nele.');
+    const info = await gitInfo(room.path);
+    if (!info) throw new Error('Esta pasta não parece mais ser uma worktree do git.');
+    return { room, info };
+  }
+
+  async previewMerge(roomId) {
+    const { room, info } = await this.worktreeContext(roomId);
+    const busy = [...this.office.agents.values()].some((a) => a.roomId === roomId && a.control === 'live'
+      && ['working', 'thinking', 'waiting'].includes(a.status));
+    return { ...(await mergePreview(info.mainRoot, room.path)), mainPath: info.mainRoot, busy };
+  }
+
+  // Revalida tudo na hora de juntar: a prévia pode ter ficado velha.
+  async mergeWorktree(roomId) {
+    const p = await this.previewMerge(roomId);
+    if (p.busy) throw new Error('Um agente ainda está trabalhando nesta sala. Espere ele terminar ou pare-o.');
+    if (p.dirtyWorktree.length) throw new Error(`A worktree tem ${p.dirtyWorktree.length} alteração(ões) não commitada(s). Faça commit (ou peça ao agente) antes de juntar.`);
+    if (p.dirtyMain.length) throw new Error(`A pasta principal (${p.target}) tem ${p.dirtyMain.length} alteração(ões) não commitada(s). Resolva lá antes de juntar.`);
+    if (!p.total) throw new Error(`Não há nada para juntar: ${p.branch} não tem commits novos em relação a ${p.target}.`);
+    const res = await mergeBranch(p.mainPath, p.branch);
+    return { merged: res.ok, conflicts: res.conflicts || null, output: res.output || '', target: p.target, branch: p.branch, total: p.total };
   }
 
   savePinned() {

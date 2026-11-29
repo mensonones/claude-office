@@ -222,6 +222,12 @@ export class Panel {
       const agents = (byRoom.get(room.id) || []).sort((a, b) => (a.kind === 'sub') - (b.kind === 'sub'));
       head.append(el('span', 'count', String(agents.length)));
       if (this.getConfig().canRun) {
+        if (room.isWorktree) {
+          const mg = el('button', 'add-agent', '⤴ juntar');
+          mg.title = `Juntar a branch ${room.branch || ''} na branch principal do repositório (mostra uma prévia antes)`;
+          mg.addEventListener('click', (e) => { e.stopPropagation(); this.onMerge(room.id); });
+          head.append(mg);
+        }
         if (room.mainRoot) {
           const wt = el('button', 'add-agent', '⎇ nova');
           wt.title = 'Criar uma worktree nova (sala nova) a partir desta, com uma branch própria';

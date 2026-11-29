@@ -169,14 +169,14 @@ input[type="checkbox"] { accent-color: var(--accent); margin: 0; }
 .pin-label { font-size: 12px; color: var(--muted); }
 .pin-row { display: flex; gap: 6px; }
 
-#new-agent, #new-room {
+#new-agent, #new-room, #merge-room {
   width: min(520px, 92vw);
   background: var(--panel); color: var(--text);
   border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px;
 }
-#new-agent::backdrop, #new-room::backdrop { background: rgba(5, 7, 12, 0.6); }
+#new-agent::backdrop, #new-room::backdrop, #merge-room::backdrop { background: rgba(5, 7, 12, 0.6); }
 #new-agent form, #new-room form { display: grid; gap: 8px; }
-#new-agent h2, #new-room h2 { margin: 0; font-size: 17px; }
+#new-agent h2, #new-room h2, #merge-room h2 { margin: 0; font-size: 17px; }
 #new-agent label, #new-room label { font-size: 12px; color: var(--muted); margin-top: 4px; }
 .dialog-room { margin: 0; color: var(--accent); font-size: 13px; word-break: break-all; }
 .dialog-note { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
@@ -238,3 +238,16 @@ body.no-panel #toasts { right: 16px; }
 .log-prompt .log-text { color: #fde68a; }
 .log-error .log-text { color: #fca5a5; }
 .log-wait .log-text { color: #fbbf24; }
+
+/* ---- juntar worktree ---- */
+.merge-body { display: grid; gap: 10px; }
+.merge-section { display: grid; gap: 4px; }
+.merge-section h3 { margin: 0; font-size: 12px; color: var(--muted); font-weight: 600; }
+.merge-list, .merge-stat {
+  margin: 0; padding: 8px 10px; background: var(--bg); border-radius: 6px;
+  font: 12px ui-monospace, "Cascadia Code", Consolas, monospace; color: #d6dbe4;
+  max-height: 170px; overflow: auto; white-space: pre; list-style: none;
+}
+.merge-warn { color: #fbbf24; font-size: 13px; background: #2a2412; border: 1px solid #6b5418; border-radius: 6px; padding: 8px 10px; }
+.merge-ok { color: #4ade80; font-size: 13px; }
+.merge-err { color: #fca5a5; font-size: 13px; }
