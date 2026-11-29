@@ -47,25 +47,48 @@ function sumNumstat(out) {
   return { add, del };
 }
 
-// `base` é a branch com que comparar (a da pasta principal, para worktrees); sem base, usa o upstream.
-export async function roomStatus(dir, base) {
-  const st = await runFull(dir, ['status', '--porcelain']);
+export async function statusBase(dir) {
+  const [oid, name] = await Promise.all([
+    run(dir, ['rev-parse', '--verify', 'HEAD']),
+    currentBranch(dir),
+  ]);
+  return oid ? { oid, label: name || 'HEAD da pasta principal' } : null;
+}
+
+// O diff commitado só muda quando um dos commits da comparação muda.
+export async function roomStatus(dir, base, cache) {
+  const st = await runFull(dir, ['status', '--porcelain=v2', '--branch', '--no-ahead-behind']);
   if (!st.ok) return null;
-  const lines = st.out ? st.out.split(/\r?\n/) : [];
-  const untracked = lines.filter((l) => l.startsWith('??')).length;
-  const work = sumNumstat((await runFull(dir, ['diff', '--numstat', 'HEAD'])).out);
-  const ref = base || '@{u}';
-  const lr = await runFull(dir, ['rev-list', '--left-right', '--count', `${ref}...HEAD`]);
-  let ahead = null, behind = null, committed = null;
-  if (lr.ok) {
-    const [b, a] = lr.out.split(/\s+/).map(Number);
-    behind = b; ahead = a;
-    if (a) committed = sumNumstat((await runFull(dir, ['diff', '--numstat', `${ref}...HEAD`])).out);
+  const lines = st.out.split(/\r?\n/);
+  const head = lines.find((line) => line.startsWith('# branch.oid '))?.slice(13);
+  const changes = lines.filter((line) => /^([12u?]) /.test(line));
+  const untracked = changes.filter((line) => line.startsWith('? ')).length;
+  const hasUpstream = lines.some((line) => line.startsWith('# branch.upstream '));
+  const ref = base || (hasUpstream ? {
+    oid: await run(dir, ['rev-parse', '--verify', '@{upstream}']),
+    label: 'upstream',
+  } : null);
+  const work = changes.length > untracked ? sumNumstat(
+    (await runFull(dir, ['diff', '--numstat', '--no-ext-diff', '--no-textconv', head === '(initial)' ? '--cached' : 'HEAD', '--'])).out,
+  ) : { add: 0, del: 0 };
+  let totals = { ahead: null, behind: null, cadd: 0, cdel: 0 };
+  if (head && head !== '(initial)' && ref?.oid) {
+    const range = `${ref.oid}...${head}`;
+    if (cache?.range === range) totals = cache.totals;
+    else {
+      const lr = await runFull(dir, ['rev-list', '--left-right', '--count', range]);
+      if (lr.ok) {
+        const [behind, ahead] = lr.out.split(/\s+/).map(Number);
+        const patch = ahead ? await runFull(dir, ['diff', '--numstat', '--no-ext-diff', '--no-textconv', range, '--']) : null;
+        const committed = patch?.ok ? sumNumstat(patch.out) : { add: 0, del: 0 };
+        totals = { ahead, behind, cadd: committed.add, cdel: committed.del };
+        if (cache && (!patch || patch.ok)) Object.assign(cache, { range, totals });
+      }
+    }
   }
   return {
-    dirty: lines.length, untracked, add: work.add, del: work.del,
-    base: lr.ok ? (base || 'upstream') : null, ahead, behind,
-    cadd: committed?.add ?? 0, cdel: committed?.del ?? 0,
+    dirty: changes.length, untracked, add: work.add, del: work.del,
+    base: totals.ahead === null ? null : ref.label, ...totals,
   };
 }
 

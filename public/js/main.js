@@ -958,10 +958,6 @@ function lively() {
 
 let last = performance.now();
 function frame(now) {
-  const dt = Math.min(0.1, (now - last) / 1000);
-  last = now;
-  const t = now / 1000;
-  crew.update(dt);
   if (!lively() && now - lastDraw < CALM_INTERVAL_MS) {
     requestAnimationFrame(frame);
     return;
@@ -987,6 +983,10 @@ function frame(now) {
   ctx.setTransform(dpr * cam.z, 0, 0, dpr * cam.z, -cam.x * cam.z * dpr, -cam.y * cam.z * dpr);
   ctx.imageSmoothingEnabled = false;
   if (world.rooms.length) ctx.drawImage(staticLayer, 0, 0);
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  const t = now / 1000;
+  crew.update(dt);
   const onstage = [...crew.sprites.values()].filter((s) => !s.offstage);
   const busy = new Set(onstage.filter((s) => !s.leaving).map((s) => s.data.roomId));
   drawDynamic(ctx, world, t, busy);
