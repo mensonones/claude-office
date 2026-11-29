@@ -35,6 +35,44 @@ export async function removeWorktree(repoDir, dest) {
   throw new Error(r.err.replace(/^fatal:\s*/i, '') || 'O git não conseguiu remover a worktree.');
 }
 
+// ---- situação de uma sala (Fase 3) ----
+
+function sumNumstat(out) {
+  let add = 0, del = 0;
+  for (const line of out.split(/\r?\n/)) {
+    const [a, d] = line.split('\t');
+    if (/^\d+$/.test(a)) add += Number(a);
+    if (/^\d+$/.test(d)) del += Number(d);
+  }
+  return { add, del };
+}
+
+// `base` é a branch com que comparar (a da pasta principal, para worktrees); sem base, usa o upstream.
+export async function roomStatus(dir, base) {
+  const st = await runFull(dir, ['status', '--porcelain']);
+  if (!st.ok) return null;
+  const lines = st.out ? st.out.split(/\r?\n/) : [];
+  const untracked = lines.filter((l) => l.startsWith('??')).length;
+  const work = sumNumstat((await runFull(dir, ['diff', '--numstat', 'HEAD'])).out);
+  const ref = base || '@{u}';
+  const lr = await runFull(dir, ['rev-list', '--left-right', '--count', `${ref}...HEAD`]);
+  let ahead = null, behind = null, committed = null;
+  if (lr.ok) {
+    const [b, a] = lr.out.split(/\s+/).map(Number);
+    behind = b; ahead = a;
+    if (a) committed = sumNumstat((await runFull(dir, ['diff', '--numstat', `${ref}...HEAD`])).out);
+  }
+  return {
+    dirty: lines.length, untracked, add: work.add, del: work.del,
+    base: lr.ok ? (base || 'upstream') : null, ahead, behind,
+    cadd: committed?.add ?? 0, cdel: committed?.del ?? 0,
+  };
+}
+
+export async function currentBranch(dir) {
+  return (await runFull(dir, ['symbolic-ref', '--short', '-q', 'HEAD'])).out || null;
+}
+
 // ---- juntar uma worktree na branch principal ----
 
 async function changedFiles(dir) {

@@ -44,6 +44,7 @@ export class Runner {
     this.saved = { sessions: {} };
     try { this.saved = JSON.parse(fs.readFileSync(this.file, 'utf8')); } catch { /* primeira vez */ }
     this.saved.sessions ??= {};
+    try { office.usage = JSON.parse(fs.readFileSync(path.join(dataDir, 'usage.json'), 'utf8')); } catch { /* ainda sem dados */ }
     office.controlFor = (id) => this.controlOf(id);
     office.turnOver = (id) => { const run = this.runs.get(id); return !!run && !run.busy; };
     office.nameFor = (id) => this.saved.sessions[id]?.name || null; // sessões -p não têm título
@@ -262,6 +263,11 @@ export class Runner {
       return;
     }
 
+    if (o.type === 'rate_limit_event' && o.rate_limit_info) {
+      this.updateUsage(o.rate_limit_info);
+      return;
+    }
+
     if (o.type === 'result') {
       run.busy = false;
       run.lastActive = Date.now();
@@ -272,6 +278,23 @@ export class Runner {
       }
       this.office.setStatus(id, 'idle');
     }
+  }
+
+  // ---- uso do plano (janelas de 5 h e semanal), informado pelo CLI ----
+
+  updateUsage(info) {
+    const w = info.unifiedWindows || {};
+    const pick = (x) => (x && typeof x.utilization === 'number'
+      ? { used: x.utilization, resetsAt: x.resetsAt ? x.resetsAt * 1000 : null, status: x.status || null }
+      : null);
+    const usage = {
+      fiveHour: pick(w.five_hour), week: pick(w.seven_day),
+      status: info.status || null, updatedAt: Date.now(),
+    };
+    if (!usage.fiveHour && !usage.week) return;
+    this.office.usage = usage;
+    this.office.send({ t: 'usage', usage });
+    try { fs.writeFileSync(path.join(path.dirname(this.file), 'usage.json'), JSON.stringify(usage)); } catch { /* sem pasta ainda */ }
   }
 
   // ---- permissões ----

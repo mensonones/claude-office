@@ -1,7 +1,7 @@
 import { World, T, RW, RH, GAP } from './world.js';
 import { buildStatic, drawDynamic, drawCharacter, drawCouchFront, drawEnvelope } from './art.js';
 import { Crew } from './crew.js';
-import { Panel, STATUS } from './ui.js';
+import { Panel, STATUS, gitSummary } from './ui.js';
 import { View } from './view.js';
 import { loadSprites } from './sprites.js';
 
@@ -66,6 +66,10 @@ const panel = new Panel(document.getElementById('panel'), crew, view, {
   onNewAgent: (roomId) => openNewAgent(roomId),
   onNewRoom: (roomId) => openNewRoom(roomId),
   onMerge: (roomId) => openMerge(roomId),
+  onOpen: async (roomId, app) => {
+    const res = await post('/api/rooms/open', { roomId, app });
+    if (!res.ok) toast(res.error, 'error', 8000);
+  },
   onRemoveRoom: async (roomId) => {
     const room = crew.rooms.get(roomId);
     if (!room || !confirm(`Remover a worktree "${room.label}" do disco?\n\n${room.path}\n\nO git só remove se não houver alterações pendentes. A branch ${room.branch || ''} continua existindo.`)) return;
@@ -521,12 +525,17 @@ function drawOverlay(t) {
     const [sx, sy] = toScreen((room.ox + RW / 2) * T, room.oy * T);
     const title = room.isWorktree ? `⎇ ${room.label}` : room.label;
     const sub = room.isWorktree ? room.repo : room.branch || '';
+    const g = gitSummary(room.git);
+    const gitText = g ? g.short : '';
+    const sep = sub && gitText ? ' · ' : '';
     ctx.font = 'bold 13px ui-sans-serif, system-ui, "Segoe UI", sans-serif';
     const w1 = ctx.measureText(title).width;
     ctx.font = '11px ui-sans-serif, system-ui, "Segoe UI", sans-serif';
-    const w2 = sub ? ctx.measureText(sub).width : 0;
+    const wSub = sub ? ctx.measureText(sub + sep).width : 0;
+    const wGit = gitText ? ctx.measureText(gitText).width : 0;
+    const w2 = wSub + wGit;
     const w = Math.max(w1, w2) + 20;
-    const h = sub ? 34 : 22;
+    const h = sub || gitText ? 34 : 22;
     const x = sx - w / 2, y = sy - h - 4;
     ctx.fillStyle = 'rgba(20,22,28,0.88)';
     roundRect(x, y, w, h, 6);
@@ -536,12 +545,17 @@ function drawOverlay(t) {
     ctx.fillStyle = '#f1f3f7';
     ctx.font = 'bold 13px ui-sans-serif, system-ui, "Segoe UI", sans-serif';
     ctx.fillText(title, sx, y + 4);
-    if (sub) {
-      ctx.fillStyle = '#9aa1ad';
-      ctx.font = '11px ui-sans-serif, system-ui, "Segoe UI", sans-serif';
-      ctx.fillText(sub, sx, y + 19);
-    }
     ctx.textAlign = 'left';
+    if (sub || gitText) {
+      ctx.font = '11px ui-sans-serif, system-ui, "Segoe UI", sans-serif';
+      const x0 = sx - w2 / 2;
+      ctx.fillStyle = '#9aa1ad';
+      if (sub) ctx.fillText(sub + sep, x0, y + 19);
+      if (gitText) {
+        ctx.fillStyle = { dirty: '#fbbf24', ahead: '#4ade80', clean: '#9aa1ad' }[g.tone];
+        ctx.fillText(gitText, x0 + wSub, y + 19);
+      }
+    }
   }
 
   const sprites = [...crew.sprites.values()].filter((s) => !s.offstage);
@@ -709,6 +723,67 @@ function updateStats() {
   statsEl.classList.toggle('alert', count('waiting') > 0);
 }
 
+// ---------- uso do plano ----------
+
+const usageEl = document.getElementById('usage');
+function renderUsage(u) {
+  if (!u || (!u.fiveHour && !u.week)) { usageEl.hidden = true; return; }
+  const hm = (ms) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const day = (ms) => new Date(ms).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' });
+  const item = (label, w, when) => {
+    if (!w) return null;
+    const pct = Math.round(w.used * 100);
+    const box = document.createElement('span');
+    box.className = 'usage-item';
+    const bar = document.createElement('span');
+    bar.className = `usage-bar${pct >= 95 ? ' high' : pct >= 80 ? ' warn' : ''}`;
+    const fill = document.createElement('i');
+    fill.style.width = `${Math.min(100, pct)}%`;
+    bar.append(fill);
+    box.append(document.createTextNode(`${label} ${pct}%`), bar);
+    box.title = `${label}: ${pct}% usado${w.resetsAt ? ` · renova ${when(w.resetsAt)}` : ''}`;
+    return box;
+  };
+  const parts = [item('5h', u.fiveHour, hm), item('semana', u.week, day)].filter(Boolean);
+  usageEl.replaceChildren(...parts);
+  usageEl.title = `Uso do seu plano do Claude, informado pelo CLI na última resposta de um agente do mapa (${hm(u.updatedAt)}).`;
+  usageEl.hidden = false;
+}
+
+// ---------- notificações do sistema ----------
+// Avisa quando um agente termina o turno ou fica esperando você, só se o mapa não estiver em foco.
+
+const notifyBtn = document.getElementById('toggle-notify');
+let notifyOn = localStorage.getItem('claude-office:notify') === '1' && window.Notification?.permission === 'granted';
+const lastStatus = new Map();
+function setNotify(on) {
+  notifyOn = on;
+  notifyBtn.setAttribute('aria-pressed', String(on));
+  localStorage.setItem('claude-office:notify', on ? '1' : '0');
+}
+setNotify(notifyOn);
+notifyBtn.addEventListener('click', async () => {
+  if (!window.Notification) { toast('Este navegador não tem notificações do sistema.', 'error'); return; }
+  if (notifyOn) { setNotify(false); return; }
+  const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+  if (perm === 'granted') { setNotify(true); toast('Notificações ligadas: aviso quando um agente terminar ou precisar de você.'); }
+  else toast('O navegador bloqueou as notificações para esta página.', 'error');
+});
+
+function watchStatus(agentId, status) {
+  const prev = lastStatus.get(agentId);
+  lastStatus.set(agentId, status);
+  if (!notifyOn || !prev || prev === status || (document.hasFocus() && !document.hidden)) return;
+  const s = crew.sprites.get(agentId);
+  if (!s || s.kind === 'sub') return;
+  let body = null;
+  if (status === 'waiting') body = s.data.permission ? `Quer usar ${s.data.permission.tool}: ${s.data.permission.text}` : (s.data.statusText || 'Esperando você');
+  else if (status === 'idle' && (prev === 'working' || prev === 'thinking')) body = 'Terminou o que estava fazendo.';
+  if (!body) return;
+  const n = new Notification(s.data.name, { body, tag: `claude-office-${agentId}` });
+  n.onclick = () => { window.focus(); panel.select(agentId); invalidate(); n.close(); };
+}
+
 // Aviso quando um agente do mapa pede permissão e você está olhando outro.
 const seenPermissions = new Set();
 function notifyPermission(agent) {
@@ -731,16 +806,20 @@ function connect() {
         connEl.textContent = config.demo ? 'ao vivo · demonstração' : 'ao vivo';
         document.getElementById('window').textContent = `sessões das últimas ${config.hours}h`;
         crew.reset(ev);
+        renderUsage(ev.usage);
+        for (const a of ev.agents) lastStatus.set(a.id, a.status);
         break;
+      case 'usage': renderUsage(ev.usage); break;
       case 'room': crew.room(ev.room); break;
       case 'room-remove': crew.roomRemove(ev.id); break;
       case 'agent':
         crew.agent(ev.agent, ev.log);
         notifyPermission(ev.agent);
+        watchStatus(ev.agent.id, ev.agent.status);
         break;
       case 'agent-remove': crew.remove(ev.id); break;
-      case 'act': crew.act(ev.agentId, ev.act, ev.status); break;
-      case 'status': crew.status(ev.agentId, ev.status, ev.text); break;
+      case 'act': crew.act(ev.agentId, ev.act, ev.status); if (ev.status) watchStatus(ev.agentId, ev.status); break;
+      case 'status': crew.status(ev.agentId, ev.status, ev.text); watchStatus(ev.agentId, ev.status); break;
       case 'typing': crew.typing(ev.agentId, ev.kind, ev.text, ev.done); break;
       case 'run-started':
         // Agente iniciado nesta aba: seleciona para você já poder conversar com ele.

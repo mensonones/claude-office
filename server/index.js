@@ -7,6 +7,7 @@
 //   POST /api/agents/:id/stop       interrompe o turno atual
 //   POST /api/agents/:id/permission responde a um pedido de permissão (allow/deny)
 //   POST /api/agents/:id/fork       continua uma sessão do app/terminal como cópia (--fork-session)
+//   POST /api/rooms/open            abre a sala no VS Code ({app:'code'}) ou no gerenciador de arquivos
 //   POST /api/worktrees             cria worktree (sala nova) e, se vier tarefa, um agente nela
 //   POST /api/worktrees/remove      remove uma worktree limpa
 //   POST /api/worktrees/merge-preview  o que entraria na branch principal
@@ -21,6 +22,8 @@ import { TranscriptWatcher } from './transcripts.js';
 import { handleHook } from './hooks.js';
 import { startDemo } from './demo.js';
 import { Runner, MODES } from './runner.js';
+import { GitStatus } from './gitstatus.js';
+import { openFolder } from './open.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.resolve(__dirname, '..', 'public');
@@ -58,6 +61,7 @@ else {
   });
   runner.watcher = watcher;
   watcher.start();
+  new GitStatus(office);
 }
 
 setInterval(() => {
@@ -134,6 +138,12 @@ async function api(req, res, url) {
     if (url.pathname === '/api/rooms') {
       return json(res, 200, { roomId: watcher.pin(body.path) });
     }
+    if (url.pathname === '/api/rooms/open') {
+      const room = office.rooms.get(String(body.roomId || ''));
+      if (!room) return json(res, 404, { error: 'Sala não encontrada.' });
+      await openFolder(room.path, body.app === 'code' ? 'code' : 'folder');
+      return json(res, 200, { ok: true });
+    }
     if (url.pathname === '/api/rooms/unpin') {
       watcher.unpin(String(body.roomId || ''));
       return json(res, 200, { ok: true });
@@ -186,7 +196,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
     res.write('retry: 2000\n\n');
     const config = { hours: HOURS, demo: DEMO, canRun: !!runner, modes: MODES };
-    res.write(`data: ${JSON.stringify({ t: 'snapshot', config, ...office.snapshot() })}\n\n`);
+    res.write(`data: ${JSON.stringify({ t: 'snapshot', config, usage: office.usage || null, ...office.snapshot() })}\n\n`);
     clients.add(res);
     req.on('close', () => clients.delete(res));
     return;

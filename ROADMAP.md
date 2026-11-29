@@ -35,10 +35,11 @@ primeiro controle e segurança, depois visibilidade do trabalho, depois agentes 
 - [x] "Continuar no mapa" para sessões do app ou terminal (`--fork-session`, sem tocar na original)
 
 ## Fase 3: ver o resultado do trabalho
-- [ ] Git por sala: arquivos alterados, linhas a mais e a menos, commits à frente da principal
-- [ ] Abrir o diff ou a pasta no VS Code a partir da sala
-- [ ] Medidor de uso do plano (janela de 5 h) e custo estimado por agente
-- [ ] Notificações do sistema quando um agente termina ou espera você
+- [x] Git por sala: arquivos alterados, linhas a mais e a menos, commits à frente/atrás da principal
+- [x] Abrir a sala no VS Code ou no gerenciador de arquivos
+- [x] Medidor de uso do plano (janelas de 5 h e semanal), vindo do CLI
+- [x] Notificações do sistema quando um agente termina ou espera você (com o mapa fora de foco)
+- [ ] Ver o diff da sala dentro do mapa
 
 ## Fase 4: agentes colaborando
 - [ ] "MCP do escritório" para agentes do mapa: ver colegas, mandar mensagem, pedir revisão

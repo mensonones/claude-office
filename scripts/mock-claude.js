@@ -81,6 +81,11 @@ async function turn(text) {
 }
 
 function finish(stopped) {
+  const now = Math.floor(Date.now() / 1000);
+  out({ type: 'rate_limit_event', session_id: sessionId, rate_limit_info: { status: 'allowed', rateLimitType: 'five_hour', unifiedWindows: {
+    five_hour: { utilization: 0.42, resetsAt: now + 3 * 3600, status: 'allowed' },
+    seven_day: { utilization: 0.17, resetsAt: now + 4 * 86400, status: 'allowed' },
+  } } });
   out({ type: 'result', subtype: 'success', is_error: false, session_id: sessionId, result: stopped ? '' : 'ok' });
 }
 

@@ -16,6 +16,31 @@ const el = (tag, cls, text) => {
   return e;
 };
 
+// Resumo do git de uma sala: curto (placa/lista) e longo (dica ao passar o mouse).
+export function gitSummary(git) {
+  if (!git) return null;
+  const short = [];
+  const long = [];
+  if (git.dirty) {
+    short.push(`✎${git.dirty}${git.add || git.del ? ` +${git.add} −${git.del}` : ''}`);
+    long.push(`${git.dirty} arquivo(s) com alterações não commitadas${git.add || git.del ? ` (+${git.add} −${git.del} linhas)` : ''}${git.untracked ? `, ${git.untracked} novo(s)` : ''}`);
+  }
+  if (git.ahead) {
+    short.push(`↑${git.ahead}`);
+    long.push(`${git.ahead} commit(s) à frente de ${git.base}${git.cadd || git.cdel ? ` (+${git.cadd} −${git.cdel} linhas)` : ''}`);
+  }
+  if (git.behind) {
+    short.push(`↓${git.behind}`);
+    long.push(`${git.behind} commit(s) atrás de ${git.base}`);
+  }
+  if (!short.length) {
+    short.push('✓');
+    long.push(git.base ? `limpo e em dia com ${git.base}` : 'sem alterações');
+  }
+  const tone = git.dirty ? 'dirty' : git.ahead ? 'ahead' : 'clean';
+  return { short: short.join(' '), long: long.join('\n'), tone };
+}
+
 const time = (ts) => new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
 function describe(act) {
@@ -217,29 +242,40 @@ export class Panel {
       head.append(el('span', 'room-icon', room.isWorktree ? '⎇' : '■'));
       const titles = el('div', 'room-titles');
       titles.append(el('div', 'room-name', room.isWorktree ? `${room.repo} / ${room.label}` : room.label));
-      titles.append(el('div', 'room-sub', room.branch ? room.branch : room.path));
+      const sub = el('div', 'room-sub');
+      sub.append(document.createTextNode(room.branch ? room.branch : room.path));
+      const g = gitSummary(room.git);
+      if (g) {
+        sub.append(document.createTextNode(' · '));
+        sub.append(el('span', `git-${g.tone}`, g.short));
+        sub.title = g.long;
+      }
+      titles.append(sub);
       head.append(titles);
       const agents = (byRoom.get(room.id) || []).sort((a, b) => (a.kind === 'sub') - (b.kind === 'sub'));
       head.append(el('span', 'count', String(agents.length)));
+      box.append(head);
+
       if (this.getConfig().canRun) {
+        const actions = el('div', 'room-actions');
+        const btn = (text, title, fn) => {
+          const b = el('button', 'add-agent', text);
+          b.title = title;
+          b.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
+          actions.append(b);
+        };
+        btn('VS Code', 'Abrir esta sala no VS Code', () => this.onOpen(room.id, 'code'));
+        btn('pasta', 'Abrir a pasta no gerenciador de arquivos', () => this.onOpen(room.id, 'folder'));
+        actions.append(el('span', 'room-actions-gap'));
         if (room.isWorktree) {
-          const mg = el('button', 'add-agent', '⤴ juntar');
-          mg.title = `Juntar a branch ${room.branch || ''} na branch principal do repositório (mostra uma prévia antes)`;
-          mg.addEventListener('click', (e) => { e.stopPropagation(); this.onMerge(room.id); });
-          head.append(mg);
+          btn('⤴ juntar', `Juntar a branch ${room.branch || ''} na branch principal do repositório (mostra uma prévia antes)`, () => this.onMerge(room.id));
         }
         if (room.mainRoot) {
-          const wt = el('button', 'add-agent', '⎇ nova');
-          wt.title = 'Criar uma worktree nova (sala nova) a partir desta, com uma branch própria';
-          wt.addEventListener('click', (e) => { e.stopPropagation(); this.onNewRoom(room.id); });
-          head.append(wt);
+          btn('⎇ nova', 'Criar uma worktree nova (sala nova) a partir desta, com uma branch própria', () => this.onNewRoom(room.id));
         }
-        const add = el('button', 'add-agent', '+ agente');
-        add.title = 'Iniciar um agente novo nesta sala';
-        add.addEventListener('click', (e) => { e.stopPropagation(); this.onNewAgent(room.id); });
-        head.append(add);
+        btn('+ agente', 'Iniciar um agente novo nesta sala', () => this.onNewAgent(room.id));
+        box.append(actions);
       }
-      box.append(head);
       for (const s of agents) {
         const row = el('button', `agent${s.id === this.selected ? ' sel' : ''}${s.kind === 'sub' ? ' sub' : ''}`);
         const st = STATUS[s.data.status] || STATUS.idle;

@@ -102,6 +102,18 @@ O 🗑 ao lado de uma worktree, na seção **Salas**, remove a pasta com `git wo
 recusa se houver alterações não commitadas, e o mapa recusa se houver agente conectado. A branch
 continua existindo. O repositório principal nunca pode ser removido por ali.
 
+### Acompanhar o trabalho
+
+- **Git de cada sala**, na placa do mapa e na lista: `✎2 +1 −0` mostra arquivos com alterações
+  não commitadas e as linhas, `↑1` os commits à frente da branch principal (o upstream, no caso da
+  pasta principal) e `↓` os atrás. `✓` quer dizer limpo. Passe o mouse para ver a explicação.
+  Atualiza a cada 20 s e logo depois que um agente edita ou roda comandos na sala.
+- **VS Code / pasta**: abre a sala no VS Code ou no gerenciador de arquivos.
+- **Uso do plano** no topo: quanto da janela de 5 h e da semanal você já usou, com o horário de
+  renovação. O número vem do próprio CLI a cada resposta de um agente do mapa.
+- **🔔 Notificações**: com o mapa fora de foco, avisa quando um agente termina ou precisa de você.
+  Clicar na notificação abre o agente.
+
 Como funciona: o servidor roda `claude -p --input-format stream-json --output-format stream-json
 --permission-prompt-tool stdio` na pasta da sala, com o seu login, e conversa com ele pelo stdin.
 Os pedidos de permissão chegam como `control_request` (`can_use_tool`) e são respondidos com

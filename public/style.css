@@ -258,3 +258,17 @@ body.no-panel #toasts { right: 16px; }
   border: 1px solid var(--line); border-radius: 6px;
   font: inherit; font-size: 12px; padding: 3px 6px;
 }
+
+/* ---- Fase 3: git por sala, abrir, uso do plano ---- */
+.room-actions { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 10px 8px 34px; }
+.room-actions-gap { flex: 1; }
+.git-dirty { color: #fbbf24; }
+.git-ahead { color: #4ade80; }
+.git-clean { color: var(--muted); }
+
+.usage { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
+.usage-item { display: flex; align-items: center; gap: 5px; }
+.usage-bar { width: 52px; height: 6px; background: var(--raise); border-radius: 3px; overflow: hidden; border: 1px solid var(--line); }
+.usage-bar > i { display: block; height: 100%; background: #4ade80; }
+.usage-bar.warn > i { background: #fbbf24; }
+.usage-bar.high > i { background: #ef4444; }
