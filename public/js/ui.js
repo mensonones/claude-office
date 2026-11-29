@@ -2,6 +2,7 @@
 import { shortTool } from './crew.js';
 import { stackInfo } from './stack.js';
 import { attachCommandMenu } from './commands.js';
+import { isSecurityAgent } from './roles.js';
 
 const PANEL_STACK_MAX = 6; // logos ao lado do nome da sala no painel
 
@@ -389,9 +390,16 @@ export class Panel {
       for (const s of agents) {
         const row = el('button', `agent${s.id === this.selected ? ' sel' : ''}${s.kind === 'sub' ? ' sub' : ''}`);
         const st = STATUS[s.data.status] || STATUS.idle;
-        const sw = el('span', 'swatch');
-        sw.style.background = s.look.shirt;
-        row.append(sw, el('span', 'agent-name', `${s.kind === 'sub' ? '↳ ' : ''}${s.data.name}`), el('span', `agent-status state-${s.data.status}`, st.label));
+        const guard = isSecurityAgent(s.data);
+        // vigia: o quadradinho de cor vira um escudo
+        const sw = el('span', guard ? 'swatch shield' : 'swatch');
+        if (!guard) sw.style.background = s.look.shirt;
+        const name = el('span', 'agent-name', `${s.kind === 'sub' ? '↳ ' : ''}${s.data.name}`);
+        if (guard) {
+          row.title = 'Agente de segurança';
+          name.append(el('span', 'agent-role', 'segurança'));
+        }
+        row.append(sw, name, el('span', `agent-status state-${s.data.status}`, st.label));
         row.addEventListener('click', () => this.onSelect(s.id));
         box.append(row);
       }
@@ -568,6 +576,7 @@ export class Panel {
     chip.style.color = st.color;
     meta.append(chip);
     meta.append(el('span', 'chip muted', d.kind === 'sub' ? `subagente${d.agentType ? ` / ${d.agentType}` : ''}` : 'sessão'));
+    if (isSecurityAgent(d)) meta.append(el('span', 'chip security', 'segurança'));
     if (d.model) meta.append(el('span', 'chip muted', d.model.replace(/^claude-/, '')));
     if (d.control) meta.append(el('span', 'chip accent', d.control === 'live' ? 'do mapa, conectado' : 'do mapa'));
     const room = this.crew.rooms.get(d.roomId);

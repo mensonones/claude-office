@@ -1,5 +1,7 @@
 // Menu de comandos: ao digitar "/" no começo de uma mensagem para o agente, lista as skills,
-// os comandos dos plugins (como /argus:review) e os do projeto que o `claude` oferece na sala.
+// os comandos dos plugins (como /argus:review) e os do projeto que o `claude` oferece na sala,
+// e depois os subagentes (como argus:argus-security).
+import { isSecurityAgent } from './roles.js';
 const MAX_SHOWN = 60;
 const cache = new Map(); // id da sala -> promessa { ok, commands, error }
 let counter = 0;
@@ -19,12 +21,14 @@ function load(roomId, fetcher) {
 function score(cmd, q) {
   if (!q) return 0;
   const name = cmd.name.toLowerCase();
+  const aliases = cmd.aliases || [];
+  const description = cmd.description || '';
   const short = name.includes(':') ? name.slice(name.indexOf(':') + 1) : name;
   if (name.startsWith(q)) return 0;
-  if (short.startsWith(q) || cmd.aliases.some((a) => a.toLowerCase().startsWith(q))) return 1;
+  if (short.startsWith(q) || aliases.some((a) => a.toLowerCase().startsWith(q))) return 1;
   if (name.includes(q)) return 2;
   // na descrição, só no começo de uma palavra ("arg" não deve achar "large")
-  if (q.length >= 3 && cmd.description.toLowerCase().split(/[^\p{L}\p{N}]+/u).some((w) => w.startsWith(q))) return 3;
+  if (q.length >= 3 && description.toLowerCase().split(/[^\p{L}\p{N}]+/u).some((w) => w.startsWith(q))) return 3;
   return null;
 }
 
@@ -44,7 +48,7 @@ export function attachCommandMenu(input, { getRoomId, fetcher, enabled = () => t
   menu.className = 'cmd-menu';
   menu.id = id;
   menu.setAttribute('role', 'listbox');
-  menu.setAttribute('aria-label', 'Comandos do Claude Code');
+  menu.setAttribute('aria-label', 'Comandos e subagentes do Claude Code');
   menu.hidden = true;
   input.after(menu);
   input.setAttribute('aria-autocomplete', 'list');
@@ -86,7 +90,8 @@ export function attachCommandMenu(input, { getRoomId, fetcher, enabled = () => t
   const choose = (cmd) => {
     const caret = input.selectionStart;
     const rest = input.value.slice(caret).replace(/^\S*/, '').replace(/^\s*/, '');
-    const head = `/${cmd.name} `;
+    // subagente: o pedido em texto funciona em qualquer modo do claude
+    const head = cmd.agent ? `Use o subagente ${cmd.name} para ` : `/${cmd.name} `;
     input.value = head + rest;
     input.setSelectionRange(head.length, head.length);
     close();
@@ -113,21 +118,36 @@ export function attachCommandMenu(input, { getRoomId, fetcher, enabled = () => t
     const res = await pending;
     if (mine !== seq || query() === null) return;
     if (!res.ok) { status(`Não consegui listar os comandos: ${res.error}`); return; }
-    const found = filterCommands(res.commands || [], q);
-    if (!found.length) { status(q ? `Nenhum comando com "${q}".` : 'Nenhum comando nesta sala.'); return; }
+    const cmds = filterCommands(res.commands || [], q);
+    const agents = filterCommands((res.agents || []).map((a) => ({ ...a, agent: true })), q);
+    const found = [...cmds, ...agents];
+    if (!found.length) { status(q ? `Nenhum comando ou subagente com "${q}".` : 'Nenhum comando nesta sala.'); return; }
     items = found.slice(0, MAX_SHOWN);
     active = 0;
     const frag = document.createDocumentFragment();
     for (const [i, cmd] of items.entries()) {
+      // cabeçalho de grupo quando muda de comandos para subagentes
+      if (i === 0 || cmd.agent !== items[i - 1].agent) {
+        const g = document.createElement('p');
+        g.className = 'cmd-group';
+        g.setAttribute('role', 'presentation');
+        g.textContent = cmd.agent ? 'Subagentes' : 'Comandos';
+        frag.append(g);
+      }
       const opt = document.createElement('div');
       opt.className = 'cmd-opt';
       opt.id = `${id}-${i}`;
       opt.setAttribute('role', 'option');
       const name = document.createElement('span');
       name.className = 'cmd-name';
-      name.textContent = `/${cmd.name}`;
+      name.textContent = cmd.agent ? cmd.name : `/${cmd.name}`;
       opt.append(name);
-      if (cmd.hint) {
+      if (cmd.agent && isSecurityAgent({ agentType: cmd.name })) {
+        const tag = document.createElement('span');
+        tag.className = 'cmd-hint cmd-security';
+        tag.textContent = 'segurança';
+        opt.append(tag);
+      } else if (cmd.hint) {
         const hint = document.createElement('span');
         hint.className = 'cmd-hint';
         hint.textContent = cmd.hint;

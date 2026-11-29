@@ -16,7 +16,7 @@ const SAYS = [
   'Pronto: build verde e sem warnings.',
 ];
 const THINKS = ['', '', 'Se o cupom expira no meio do checkout, o total fica errado…'];
-const SUBS = [['Explore', 'Mapear testes do carrinho'], ['web-fetch', 'Ler docs do Pix'], ['general-purpose', 'Revisar o diff']];
+const SUBS = [['Explore', 'Mapear testes do carrinho'], ['web-fetch', 'Ler docs do Pix'], ['general-purpose', 'Revisar o diff'], ['argus:argus-security', 'Checar segredos no diff']];
 
 export function startDemo(office) {
   const base = 'C:/demo';
@@ -44,6 +44,12 @@ export function startDemo(office) {
     else if (r < 0.75) office.act(id, { kind: 'say', text: pick(SAYS) });
     else { const [tool, text] = pick(TOOLS); office.act(id, { kind: 'tool', tool, text }); }
   };
+
+  // Um vigia fixo: subagente de segurança auditando a integração Pix.
+  const guardId = 'demo-1:vigia';
+  office.upsertAgent(guardId, { kind: 'sub', parentId: 'demo-1', roomId: pix.id, name: 'Auditar a rota do Pix', agentType: 'argus:argus-security', status: 'working', lastTs: Date.now() });
+  office.act(guardId, { kind: 'prompt', text: 'Auditar a rota do Pix' });
+  setInterval(() => { if (office.agents.has(guardId)) randomAct(guardId); }, 2600);
 
   const spawnSub = (parentId) => {
     const parent = office.agents.get(parentId);

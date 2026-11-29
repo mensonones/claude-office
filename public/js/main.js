@@ -1062,7 +1062,7 @@ function frame(now) {
   const busy = new Set(onstage.filter((s) => !s.leaving).map((s) => s.data.roomId));
   drawDynamic(ctx, world, t, busy, { playing: radioState.status === 'playing', still: reducedMotion.matches });
   const sprites = onstage.sort((a, b) => a.y - b.y);
-  for (const s of sprites) drawCharacter(ctx, s, t);
+  for (const s of sprites) drawCharacter(ctx, s, t, { still: reduceMotion.matches });
   for (const room of world.rooms) drawCouchFront(ctx, room);
   for (const p of crew.particles) drawEnvelope(ctx, p);
 

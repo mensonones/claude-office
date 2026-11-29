@@ -52,6 +52,8 @@ O servidor procura sessões recentes em `~/.claude/projects`. Abra ou continue u
 
 A legenda associa as estações às ações. A estante indica leitura, a mesa indica edição, o rack indica comandos e a mesa de reunião indica interação com subagentes. O marcador âmbar sinaliza que um agente está esperando você.
 
+Agentes de segurança viram **vigias**: quepe, distintivo e um escudo acima da cabeça e, enquanto trabalham, uma lanterna que varre a sala. No painel, o quadradinho de cor vira um escudo e aparece a etiqueta **segurança**. O mapa reconhece o vigia pelo tipo do subagente (como `argus:argus-security`) ou por palavras como *security*, *segurança*, *appsec* e *pentest* no nome.
+
 ### Ambiente e linha do tempo
 
 <p>
@@ -74,7 +76,7 @@ Faça login uma vez no CLI com `claude auth login`. Depois, em **Salas**, clique
 | **Automático** | O Claude Code avalia as ações e encaminha os casos que precisam da sua decisão. |
 | **Só planejar** | O agente lê e propõe um plano. |
 
-O agente do mapa é o mesmo `claude` do terminal, com o seu login e as suas configurações: carrega os plugins ativos, as skills, os subagentes e os seus servidores MCP. Para chamar um deles, digite `/` no começo da tarefa ou da mensagem. Aparece um menu com os comandos que o Claude Code oferece naquela pasta, como `/argus:review` e as suas skills, cada um com a descrição. Filtre digitando, use as setas e escolha com **Enter** ou **Tab**; **Esc** fecha o menu. Para montar a lista, o servidor abre o `claude` na pasta só para perguntar os comandos, sem mandar nada ao modelo e sem gravar sessão, e guarda a resposta por 10 minutos. Plugins instalados depois aparecem quando a lista expira ou quando o servidor reinicia.
+O agente do mapa é o mesmo `claude` do terminal, com o seu login e as suas configurações: carrega os plugins ativos, as skills, os subagentes e os seus servidores MCP. Para chamar um deles, digite `/` no começo da tarefa ou da mensagem. Aparece um menu com os comandos que o Claude Code oferece naquela pasta, como `/argus:review` e as suas skills, cada um com a descrição. Depois dos comandos vêm os subagentes, como `argus:argus-security`; escolher um escreve "Use o subagente argus:argus-security para " e você completa o pedido. Filtre digitando, use as setas e escolha com **Enter** ou **Tab**; **Esc** fecha o menu. Para montar a lista, o servidor abre o `claude` na pasta só para perguntar os comandos, sem mandar nada ao modelo e sem gravar sessão, e guarda a resposta por 10 minutos. Plugins instalados depois aparecem quando a lista expira ou quando o servidor reinicia.
 
 <p align="center">
   <img src="docs/screenshots/comandos.png" width="420" alt="Janela Novo agente com /argus digitado e o menu listando os comandos do plugin Argus, cada um com a descrição">

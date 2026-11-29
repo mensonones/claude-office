@@ -42,3 +42,20 @@ test('busca do menu: começo do nome, depois o nome sem o plugin, depois a descr
   assert.deepEqual(filterCommands(cmds, 'arg').map((c) => c.name), ['argus:full-review', 'argus:review']);
   assert.equal(filterCommands(cmds, '').length, 5);
 });
+
+test('reconhece agentes de segurança pelo tipo ou pelo nome', async () => {
+  const { isSecurityAgent } = await import('../public/js/roles.js');
+  assert.equal(isSecurityAgent({ agentType: 'argus:argus-security' }), true);
+  assert.equal(isSecurityAgent({ name: 'Revisar a segurança do login' }), true);
+  assert.equal(isSecurityAgent({ name: 'appsec scan' }), true);
+  assert.equal(isSecurityAgent({ agentType: 'Explore', name: 'Mapear testes' }), false);
+  assert.equal(isSecurityAgent({ name: 'insecurity' }), false);
+  assert.equal(isSecurityAgent(null), false);
+});
+
+test('a busca também filtra subagentes, que não têm aliases', () => {
+  const agents = [{ name: 'argus:argus-security', description: 'Revisor de segurança' }, { name: 'Explore', description: 'busca no código' }];
+  assert.deepEqual(filterCommands(agents, 'sec').map((a) => a.name), ['argus:argus-security']);
+  assert.deepEqual(filterCommands(agents, 'argus-sec').map((a) => a.name), ['argus:argus-security']);
+  assert.deepEqual(filterCommands(agents, 'segur').map((a) => a.name), ['argus:argus-security']);
+});

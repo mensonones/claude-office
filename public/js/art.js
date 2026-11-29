@@ -2,6 +2,7 @@
 import { T, RW, RH, DOOR_X, STATIONS } from './world.js';
 import { sprites, tile, drawPerson, PEOPLE } from './sprites.js';
 import { stackImage, stackInfo, isLight } from './stack.js';
+import { isSecurityAgent } from './roles.js';
 
 const R = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
 
@@ -409,7 +410,51 @@ function shade(hex, f) {
 }
 
 // (cx, by) = centro horizontal e base (pés) em pixels de mundo.
-export function drawCharacter(g, s, t) {
+// ---- vigia: o agente de segurança ----
+
+const GUARD = { cap: '#1d2a4d', brim: '#111a33', badge: '#f2c94c', shield: '#f2c94c', shieldIn: '#3b6fd8' };
+const FACING = { down: Math.PI / 2, up: -Math.PI / 2, left: Math.PI, right: 0 };
+
+// Lanterna que varre a sala enquanto o vigia trabalha (parada com movimento reduzido).
+function drawFlashlight(g, s, cx, by, t, still) {
+  const sway = still ? 0 : Math.sin(t * 1.6 + (s.id?.length || 0)) * 0.4;
+  const a = (FACING[s.dir] ?? FACING.down) + sway;
+  const ox = cx + Math.cos(a) * 3;
+  const oy = by - 7 + Math.sin(a) * 2;
+  const len = 30;
+  const spread = 0.42;
+  const grad = g.createRadialGradient(ox, oy, 1, ox, oy, len);
+  grad.addColorStop(0, 'rgba(255,236,170,0.38)');
+  grad.addColorStop(1, 'rgba(255,236,170,0)');
+  g.fillStyle = grad;
+  g.beginPath();
+  g.moveTo(ox, oy);
+  g.arc(ox, oy, len, a - spread, a + spread);
+  g.closePath();
+  g.fill();
+}
+
+// Escudo de 5x6 pixels acima da cabeça.
+function drawShield(g, x, y) {
+  R(g, x, y, 5, 1, GUARD.shield);
+  R(g, x, y + 1, 1, 3, GUARD.shield);
+  R(g, x + 4, y + 1, 1, 3, GUARD.shield);
+  R(g, x + 1, y + 1, 3, 3, GUARD.shieldIn);
+  R(g, x + 1, y + 4, 1, 1, GUARD.shield);
+  R(g, x + 2, y + 4, 1, 1, GUARD.shieldIn);
+  R(g, x + 3, y + 4, 1, 1, GUARD.shield);
+  R(g, x + 2, y + 5, 1, 1, GUARD.shield);
+}
+
+// Quepe e distintivo por cima do personagem (top = topo do sprite de 16 px).
+function drawGuardGear(g, cx, top, dir) {
+  R(g, cx - 4, top + 1, 8, 2, GUARD.cap);
+  if (dir === 'up') return;
+  R(g, cx + (dir === 'left' ? -5 : dir === 'right' ? 1 : -4), top + 3, dir === 'down' ? 8 : 4, 1, GUARD.brim);
+  R(g, cx + (dir === 'left' ? -3 : 1), top + 9, 2, 2, GUARD.badge);
+}
+
+export function drawCharacter(g, s, t, { still = false } = {}) {
   const L = s.look;
   const cx = Math.round((s.x + 0.5) * T);
   const by = Math.round((s.y + 1) * T - 2);
@@ -426,6 +471,9 @@ export function drawCharacter(g, s, t) {
     g.translate(-cx, -by);
   }
 
+  const guard = isSecurityAgent(s.data);
+  if (guard && (s.data.status === 'working' || s.data.status === 'thinking')) drawFlashlight(g, s, cx, by, t, still);
+
   if (!(sit && sprites.ready)) {
     g.fillStyle = 'rgba(0,0,0,0.22)';
     g.beginPath();
@@ -441,7 +489,9 @@ export function drawCharacter(g, s, t) {
     const typing = sit && s.stationType === 'desk' && s.busy ? Math.floor(t * 6) % 2 : 0;
     const top = by - 15 + (sit ? -3 : 0) - typing;
     drawPerson(g, L.person, dir, frame, cx - 8, top);
-    if (L.accessory === 1) {
+    if (guard) {
+      drawGuardGear(g, cx, top, dir);
+    } else if (L.accessory === 1) {
       R(g, cx - 3, top + 1, 6, 2, L.accent);
       R(g, cx + (dir === 'left' ? -4 : 1), top + 3, 3, 1, L.accent);
     } else if (L.accessory === 2) {
@@ -451,7 +501,8 @@ export function drawCharacter(g, s, t) {
       R(g, cx - 3, top + 8, 6, 1, L.accent);
       R(g, cx + (dir === 'left' ? -3 : 2), top + 9, 1, 2, L.accent);
     }
-    if (s.kind === 'sub') {
+    if (guard) drawShield(g, cx - 2, top - 8);
+    else if (s.kind === 'sub') {
       R(g, cx, top - 3, 1, 3, '#5c6370');
       R(g, cx - 1, top - 5, 3, 2, s.parentColor || '#ffd166');
     }
