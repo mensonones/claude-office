@@ -78,6 +78,23 @@ O mapa também cria os próprios agentes. Não precisa abrir o Claude: basta o s
    só enquanto o processo do agente estiver aberto. Nada é gravado nos arquivos de configuração.
    Se você estiver olhando outro agente, um aviso aparece no canto da tela.
 
+### Salas novas (worktrees)
+
+Em qualquer sala de um repositório git, **⎇ nova** cria uma worktree com uma branch própria,
+a partir da branch daquela sala. Se você escrever uma tarefa, um agente já começa a trabalhar nela.
+A pasta fica **ao lado** do repositório, e não dentro dele, para não aparecer no `git status`:
+
+```
+projetos/
+  loja/                      ← repositório (sala "loja")
+  loja-worktrees/
+    feat-pagamento/          ← sala nova, branch feat/pagamento
+```
+
+O 🗑 ao lado de uma worktree, na seção **Salas**, remove a pasta com `git worktree remove`. O git
+recusa se houver alterações não commitadas, e o mapa recusa se houver agente conectado. A branch
+continua existindo. O repositório principal nunca pode ser removido por ali.
+
 Como funciona: o servidor roda `claude -p --input-format stream-json --output-format stream-json
 --permission-prompt-tool stdio` na pasta da sala, com o seu login, e conversa com ele pelo stdin.
 Os pedidos de permissão chegam como `control_request` (`can_use_tool`) e são respondidos com

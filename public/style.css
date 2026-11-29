@@ -150,7 +150,7 @@ input[type="checkbox"] { accent-color: var(--accent); margin: 0; }
 .perm-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 
 .chat { display: grid; gap: 6px; margin-top: 10px; }
-.chat textarea, .pin-row input, #new-agent textarea, #new-agent input, #new-agent select {
+.chat textarea, .pin-row input, #new-agent textarea, #new-agent input, #new-agent select, #new-room textarea, #new-room input, #new-room select {
   width: 100%;
   background: var(--bg); color: var(--text);
   border: 1px solid var(--line); border-radius: 6px;
@@ -169,15 +169,15 @@ input[type="checkbox"] { accent-color: var(--accent); margin: 0; }
 .pin-label { font-size: 12px; color: var(--muted); }
 .pin-row { display: flex; gap: 6px; }
 
-#new-agent {
+#new-agent, #new-room {
   width: min(520px, 92vw);
   background: var(--panel); color: var(--text);
   border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px;
 }
-#new-agent::backdrop { background: rgba(5, 7, 12, 0.6); }
-#new-agent form { display: grid; gap: 8px; }
-#new-agent h2 { margin: 0; font-size: 17px; }
-#new-agent label { font-size: 12px; color: var(--muted); margin-top: 4px; }
+#new-agent::backdrop, #new-room::backdrop { background: rgba(5, 7, 12, 0.6); }
+#new-agent form, #new-room form { display: grid; gap: 8px; }
+#new-agent h2, #new-room h2 { margin: 0; font-size: 17px; }
+#new-agent label, #new-room label { font-size: 12px; color: var(--muted); margin-top: 4px; }
 .dialog-room { margin: 0; color: var(--accent); font-size: 13px; word-break: break-all; }
 .dialog-note { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
 .dialog-note code { color: var(--text); }

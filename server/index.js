@@ -6,6 +6,8 @@
 //   POST /api/agents/:id/message    manda mensagem (retoma a sessão se o processo fechou)
 //   POST /api/agents/:id/stop       interrompe o turno atual
 //   POST /api/agents/:id/permission responde a um pedido de permissão (allow/deny)
+//   POST /api/worktrees             cria worktree (sala nova) e, se vier tarefa, um agente nela
+//   POST /api/worktrees/remove      remove uma worktree limpa
 import http from 'node:http';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
@@ -131,6 +133,18 @@ async function api(req, res, url) {
     }
     if (url.pathname === '/api/rooms/unpin') {
       watcher.unpin(String(body.roomId || ''));
+      return json(res, 200, { ok: true });
+    }
+    if (url.pathname === '/api/worktrees') {
+      const roomId = await watcher.createWorktree(String(body.roomId || ''), body.branch);
+      let tempId = null;
+      if (String(body.prompt || '').trim()) {
+        tempId = runner.start({ roomId, prompt: body.prompt, mode: body.mode, name: body.name });
+      }
+      return json(res, 200, { roomId, tempId });
+    }
+    if (url.pathname === '/api/worktrees/remove') {
+      await watcher.deleteWorktree(String(body.roomId || ''));
       return json(res, 200, { ok: true });
     }
     if (url.pathname === '/api/agents') {

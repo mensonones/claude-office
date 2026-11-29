@@ -59,6 +59,30 @@
     </form>
   </dialog>
 
+  <dialog id="new-room">
+    <form method="dialog" id="new-room-form">
+      <h2>Nova sala (worktree)</h2>
+      <p class="dialog-room" id="new-room-base"></p>
+      <label for="new-room-branch">Branch nova</label>
+      <input id="new-room-branch" type="text" required maxlength="100" spellcheck="false" placeholder="feat/minha-tarefa">
+      <p class="dialog-note" id="new-room-where"></p>
+      <label for="new-room-prompt">Tarefa para um agente começar já <span class="muted">(opcional)</span></label>
+      <textarea id="new-room-prompt" rows="4" placeholder="Deixe vazio para só criar a sala"></textarea>
+      <label for="new-room-mode">Permissões do agente</label>
+      <select id="new-room-mode">
+        <option value="acceptEdits">Aceitar edições: edita sozinho; comandos pedem sua aprovação no mapa</option>
+        <option value="default">Perguntar: edições e comandos pedem sua aprovação no mapa</option>
+        <option value="auto">Automático: um classificador decide; só os casos duvidosos chegam a você</option>
+        <option value="plan">Só planejar: lê e propõe, não altera nada</option>
+      </select>
+      <p class="chat-error" id="new-room-error"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="new-room-cancel">Cancelar</button>
+        <button type="submit" class="btn primary" id="new-room-submit">Criar sala</button>
+      </div>
+    </form>
+  </dialog>
+
   <div id="toasts" aria-live="polite"></div>
   <script type="module" src="js/main.js"></script>
 </body>

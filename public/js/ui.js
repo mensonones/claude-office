@@ -143,6 +143,12 @@ export class Panel {
         row.append(cb, name);
         if (waiting) row.append(el('span', 'f-wait', '✋'));
         row.append(el('span', 'f-count', agents.length ? String(agents.length) : '–'));
+        if (r.isWorktree && this.getConfig().canRun) {
+          const del = el('button', 'f-auto', '🗑');
+          del.title = 'Remover esta worktree do disco (o git só deixa se não houver alterações pendentes). A branch continua existindo.';
+          del.addEventListener('click', () => this.onRemoveRoom(r.id));
+          row.append(del);
+        }
         if (r.pinned) {
           const unpin = el('button', 'f-auto', '📌');
           unpin.title = 'Sala fixada pelo mapa. Clique para desafixar (some quando ficar sem agente).';
@@ -216,6 +222,12 @@ export class Panel {
       const agents = (byRoom.get(room.id) || []).sort((a, b) => (a.kind === 'sub') - (b.kind === 'sub'));
       head.append(el('span', 'count', String(agents.length)));
       if (this.getConfig().canRun) {
+        if (room.mainRoot) {
+          const wt = el('button', 'add-agent', '⎇ nova');
+          wt.title = 'Criar uma worktree nova (sala nova) a partir desta, com uma branch própria';
+          wt.addEventListener('click', (e) => { e.stopPropagation(); this.onNewRoom(room.id); });
+          head.append(wt);
+        }
         const add = el('button', 'add-agent', '+ agente');
         add.title = 'Iniciar um agente novo nesta sala';
         add.addEventListener('click', (e) => { e.stopPropagation(); this.onNewAgent(room.id); });

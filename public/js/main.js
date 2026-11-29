@@ -64,6 +64,13 @@ const panel = new Panel(document.getElementById('panel'), crew, view, {
     else { pendingFocus = id; view.set(id, true); }
   },
   onNewAgent: (roomId) => openNewAgent(roomId),
+  onNewRoom: (roomId) => openNewRoom(roomId),
+  onRemoveRoom: async (roomId) => {
+    const room = crew.rooms.get(roomId);
+    if (!room || !confirm(`Remover a worktree "${room.label}" do disco?\n\n${room.path}\n\nO git só remove se não houver alterações pendentes. A branch ${room.branch || ''} continua existindo.`)) return;
+    const res = await post('/api/worktrees/remove', { roomId });
+    toast(res.ok ? `Worktree "${room.label}" removida.` : res.error, res.ok ? 'info' : 'error', res.ok ? 4000 : 9000);
+  },
   onPin: async (path) => {
     const res = await post('/api/rooms', { path });
     if (res.ok) { pendingFocus = res.roomId; toast('Sala adicionada.'); }
@@ -74,6 +81,45 @@ const panel = new Panel(document.getElementById('panel'), crew, view, {
   onStop: (id) => post(`/api/agents/${encodeURIComponent(id)}/stop`, {}),
   onPermission: (id, requestId, decision, remember) =>
     post(`/api/agents/${encodeURIComponent(id)}/permission`, { requestId, decision, remember }),
+});
+
+// Janela "Nova sala (worktree)".
+const roomDlg = document.getElementById('new-room');
+let roomDlgBase = null;
+function openNewRoom(roomId) {
+  const room = crew.rooms.get(roomId);
+  if (!room) return;
+  roomDlgBase = roomId;
+  const repoDir = room.path.replace(/[\\/][^\\/]+$/, '');
+  document.getElementById('new-room-base').textContent = `a partir de ${room.isWorktree ? `${room.repo} / ${room.label}` : room.label} · ${room.branch || 'HEAD'}`;
+  document.getElementById('new-room-where').textContent = `A pasta será criada ao lado do repositório, em ${repoDir}${repoDir.includes('\\') ? '\\' : '/'}${room.repo}-worktrees\\…`;
+  document.getElementById('new-room-error').textContent = '';
+  roomDlg.showModal();
+  const branch = document.getElementById('new-room-branch');
+  if (!branch.value) branch.value = 'feat/';
+  branch.focus();
+}
+document.getElementById('new-room-cancel').addEventListener('click', () => roomDlg.close());
+document.getElementById('new-room-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const submit = document.getElementById('new-room-submit');
+  const prompt = document.getElementById('new-room-prompt');
+  const branch = document.getElementById('new-room-branch');
+  submit.disabled = true;
+  submit.textContent = 'Criando…';
+  const res = await post('/api/worktrees', {
+    roomId: roomDlgBase, branch: branch.value, prompt: prompt.value,
+    mode: document.getElementById('new-room-mode').value,
+  });
+  submit.disabled = false;
+  submit.textContent = 'Criar sala';
+  if (!res.ok) { document.getElementById('new-room-error').textContent = res.error; return; }
+  pendingFocus = res.roomId;
+  if (res.tempId) pendingRuns.add(res.tempId);
+  toast(res.tempId ? `Sala ${branch.value} criada. Iniciando o agente…` : `Sala ${branch.value} criada.`);
+  branch.value = '';
+  prompt.value = '';
+  roomDlg.close();
 });
 
 // Janela "Novo agente".

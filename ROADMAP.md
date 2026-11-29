@@ -1,0 +1,51 @@
+# Roadmap
+
+O que já existe e para onde o Claude Office vai. A ordem segue o que cada passo destrava:
+primeiro controle e segurança, depois visibilidade do trabalho, depois agentes colaborando.
+
+## Feito
+
+### Base
+- [x] Mapa 2D em Canvas: uma sala por worktree/pasta, personagens por sessão e subagente
+- [x] Leitura ao vivo dos transcripts do Claude Code (`~/.claude/projects`)
+- [x] Estações por tipo de ferramenta (estante, mesa, rack, janela, quadro, reunião, sofá)
+- [x] Hooks opcionais para "esperando você" e fim de turno
+- [x] Escolher quais salas aparecem (automático, fixar, esconder, por repo)
+- [x] Mapa se ajusta à tela (colunas conforme o formato, legenda e painel recolhíveis)
+- [x] Sprites CC0 da Kenney com arte em código como reserva
+
+### Fase 1: agentes do próprio mapa
+- [x] Fixar pastas como salas, sem precisar de sessão aberta
+- [x] Iniciar agente numa sala (`claude -p` em stream-json, com o seu login)
+- [x] Conversar, interromper (Parar) e retomar depois de fechar ou reiniciar
+- [x] Texto e raciocínio aparecendo ao vivo nos balões
+
+### Passo 0: proteger o que existe
+- [x] Repositório git e GitHub
+- [x] Desenho econômico com o mapa parado (8 quadros por segundo em vez de 60)
+- [x] Limite de agentes abertos ao mesmo tempo (`CLAUDE_OFFICE_MAX_AGENTS`)
+- [ ] Testes automáticos (`node:test`) para leitura de transcripts e controle de agentes, com o claude falso
+- [ ] Iniciar junto com o Windows (opcional)
+
+## Fase 2: controle completo pelo mapa
+- [x] Aprovar permissões no mapa: Permitir, Permitir nesta sessão, Negar
+- [x] Nova sala = nova worktree: cria a worktree (`git worktree add -b`) e já pode pôr um agente dentro
+- [x] Remover a sala/worktree pelo mapa (só quando estiver limpa e sem agente conectado)
+- [ ] Juntar a worktree na branch principal pelo mapa
+- [ ] "Continuar no mapa" para sessões do app ou terminal (`--fork-session`, sem tocar na original)
+
+## Fase 3: ver o resultado do trabalho
+- [ ] Git por sala: arquivos alterados, linhas a mais e a menos, commits à frente da principal
+- [ ] Abrir o diff ou a pasta no VS Code a partir da sala
+- [ ] Medidor de uso do plano (janela de 5 h) e custo estimado por agente
+- [ ] Notificações do sistema quando um agente termina ou espera você
+
+## Fase 4: agentes colaborando
+- [ ] "MCP do escritório" para agentes do mapa: ver colegas, mandar mensagem, pedir revisão
+- [ ] Quadro de tarefas (kanban no quadro branco): agentes livres pegam a próxima tarefa
+- [ ] Revisor automático: outro agente revisa o diff da worktree ao terminar
+
+## Fase 5: visual e experiência
+- [ ] Mais variedade de personagens e salas com tema por repositório
+- [ ] Dia e noite pelo relógio, sons discretos
+- [ ] Linha do tempo: rever o dia do escritório acelerado

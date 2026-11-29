@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { roomKey } from './office.js';
-import { gitInfo, listWorktrees } from './git.js';
+import { gitInfo, listWorktrees, validBranchName, addWorktree, removeWorktree } from './git.js';
 
 const SUB_WINDOW_MS = 10 * 60_000;
 const MAX_WORKTREE_ROOMS = 12;
@@ -305,6 +305,41 @@ export class TranscriptWatcher {
     this.office.upsertRoom(room.path, { pinned: false });
     this.savePinned();
     this.prune();
+  }
+
+  // ---- worktrees criadas e removidas pelo mapa ----
+
+  // Cria `<pasta-pai>/<repo>-worktrees/<branch>` a partir da branch atual da sala base,
+  // e fixa a pasta nova como sala. Ao lado do repositório, e não dentro, para não sujar o status dele.
+  async createWorktree(baseRoomId, branch) {
+    const base = this.office.rooms.get(baseRoomId);
+    if (!base) throw new Error('Sala não encontrada.');
+    const info = await gitInfo(base.path);
+    if (!info) throw new Error('Esta sala não é um repositório git.');
+    branch = String(branch || '').trim();
+    if (!(await validBranchName(branch))) throw new Error(`Nome de branch inválido: "${branch}". Use algo como feat/minha-tarefa.`);
+    const slug = branch.replace(/[\\/]+/g, '-').replace(/[^\w.-]/g, '');
+    const dest = path.join(path.dirname(info.mainRoot), `${info.repo}-worktrees`, slug);
+    if (fs.existsSync(dest)) throw new Error(`Já existe uma pasta em ${dest}.`);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    await addWorktree(base.path, branch, dest, info.branch || 'HEAD');
+    return this.pin(dest);
+  }
+
+  async deleteWorktree(roomId) {
+    const room = this.office.rooms.get(roomId);
+    if (!room) throw new Error('Sala não encontrada.');
+    if (!room.isWorktree) throw new Error('Só dá para remover salas que são worktrees, não o repositório principal.');
+    if ([...this.office.agents.values()].some((a) => a.roomId === roomId && a.control === 'live')) {
+      throw new Error('Há um agente conectado nesta sala. Pare-o ou espere ele fechar antes de remover.');
+    }
+    const info = await gitInfo(room.path);
+    if (!info) throw new Error('Esta pasta não parece mais ser uma worktree do git.');
+    await removeWorktree(info.mainRoot, room.path);
+    for (const p of [...this.pinned]) if (roomKey(p) === roomId) this.pinned.delete(p);
+    this.savePinned();
+    for (const [k, v] of this.cwdMap) if (v === roomId) this.cwdMap.delete(k);
+    this.office.removeRoom(roomId);
   }
 
   savePinned() {

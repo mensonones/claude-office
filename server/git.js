@@ -8,6 +8,33 @@ const run = (cwd, args) =>
       resolve(err ? null : String(out).trim()));
   });
 
+// Igual a `run`, mas devolve o erro do git (para mostrar ao usuário).
+const runFull = (cwd, args) =>
+  new Promise((resolve) => {
+    execFile('git', ['-C', cwd, ...args], { timeout: 30000, windowsHide: true }, (err, out, errOut) =>
+      resolve({ ok: !err, out: String(out).trim(), err: String(errOut || err?.message || '').trim() }));
+  });
+
+export async function validBranchName(name) {
+  if (!/^[\w./-]{1,100}$/.test(name) || name.startsWith('-')) return false;
+  return (await runFull(process.cwd(), ['check-ref-format', '--branch', name])).ok;
+}
+
+export async function addWorktree(repoDir, branch, dest, baseRef) {
+  const r = await runFull(repoDir, ['worktree', 'add', '-b', branch, dest, baseRef || 'HEAD']);
+  if (!r.ok) throw new Error(r.err.replace(/^fatal:\s*/i, '') || 'O git não conseguiu criar a worktree.');
+}
+
+// Sem --force: o git recusa se houver alterações não commitadas ou arquivos novos.
+export async function removeWorktree(repoDir, dest) {
+  const r = await runFull(repoDir, ['worktree', 'remove', dest]);
+  if (r.ok) return;
+  if (/modified or untracked/i.test(r.err)) {
+    throw new Error('A worktree tem alterações não commitadas ou arquivos novos. Faça commit ou descarte antes de remover.');
+  }
+  throw new Error(r.err.replace(/^fatal:\s*/i, '') || 'O git não conseguiu remover a worktree.');
+}
+
 export async function gitInfo(cwd) {
   const out = await run(cwd, ['rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir']);
   if (!out) return null;
