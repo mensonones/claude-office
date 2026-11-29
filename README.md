@@ -53,6 +53,10 @@ Sessões abertas no app ou no terminal aparecem para acompanhamento. Para conver
 
 Após 15 minutos de inatividade ou um reinício do servidor, o agente fica retomável. Enviar outra mensagem reabre a sessão. O padrão é de até quatro processos gerenciados simultâneos. Se precisar de outra vaga, o servidor fecha o processo ocioso mais antigo.
 
+### Encaminhar uma mensagem para outro agente
+
+Abra o painel de uma sessão e clique em **Enviar a outro agente**. Escolha um agente disponível do mapa, selecione **Mensagem** ou **Pedido de revisão** e escreva o que ele precisa saber. O envio inclui o nome da sessão de origem e a sala, além da branch quando disponível. A resposta aparece no painel do destinatário. Use o campo de texto para indicar os arquivos ou commits que ele deve revisar.
+
 ### Revisar alterações da sala
 
 **Ver diff** abre os arquivos alterados para leitura. **Alterações locais** separa o que está preparado para commit do que ainda está fora dele. Arquivos novos aparecem pelo nome. **Commits** compara a worktree com a branch da pasta principal, ou a pasta principal com seu upstream. Abra o arquivo na lista para ver as linhas adicionadas e removidas.

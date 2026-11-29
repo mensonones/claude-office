@@ -443,6 +443,9 @@ export class Panel {
     close.title = 'Fechar';
     close.addEventListener('click', () => this.onSelect(null));
     head.append(name, close);
+    const handoff = el('button', 'btn', 'Enviar a outro agente');
+    handoff.type = 'button';
+    handoff.addEventListener('click', () => this.onHandoff(s.id));
 
     const meta = el('div', 'detail-meta');
     const chip = el('span', 'chip', st.label);
@@ -461,6 +464,8 @@ export class Panel {
     cb.checked = this.follow;
     cb.addEventListener('change', () => { this.follow = cb.checked; this.onFollow(cb.checked); });
     follow.append(cb, document.createTextNode(' seguir com a câmera'));
+
+    if (this.getConfig().canRun && s.kind !== 'sub') meta.append(handoff);
 
     const items = [];
     for (const act of [...s.log].reverse().slice(0, 60)) {

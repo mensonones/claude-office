@@ -67,6 +67,7 @@ const panel = new Panel(document.getElementById('panel'), crew, view, {
   onNewRoom: (roomId) => openNewRoom(roomId),
   onMerge: (roomId) => openMerge(roomId),
   onDiff: (roomId) => openRoomDiff(roomId),
+  onHandoff: (agentId) => openHandoff(agentId),
   onOpen: async (roomId, app) => {
     const res = await post('/api/rooms/open', { roomId, app });
     if (!res.ok) toast(res.error, 'error', 8000);
@@ -92,6 +93,83 @@ const panel = new Panel(document.getElementById('panel'), crew, view, {
   },
   onPermission: (id, requestId, decision, remember) =>
     post(`/api/agents/${encodeURIComponent(id)}/permission`, { requestId, decision, remember }),
+});
+
+const handoff = document.getElementById('agent-handoff');
+const handoffTarget = document.getElementById('handoff-target');
+const handoffError = document.getElementById('handoff-error');
+const handoffSend = document.getElementById('handoff-send');
+const handoffCancel = document.getElementById('handoff-cancel');
+const handoffKind = document.getElementById('handoff-kind');
+const handoffText = document.getElementById('handoff-text');
+let handoffSource;
+
+function canReceiveHandoff(sprite, sourceId) {
+  return sprite && sprite.id !== sourceId && sprite.kind !== 'sub' && !sprite.leaving
+    && ['live', 'resumable'].includes(sprite.data.control)
+    && !['working', 'thinking', 'waiting'].includes(sprite.data.status);
+}
+
+function openHandoff(agentId) {
+  const source = crew.sprites.get(agentId);
+  if (!source) return;
+  handoffSource = agentId;
+  const room = crew.rooms.get(source.data.roomId);
+  document.getElementById('handoff-source').textContent =
+    room ? `${source.data.name} / ${room.label}` : source.data.name;
+  handoffTarget.replaceChildren(new Option('Selecione um agente', ''));
+  for (const sprite of crew.sprites.values()) {
+    if (!canReceiveHandoff(sprite, agentId)) continue;
+    const targetRoom = crew.rooms.get(sprite.data.roomId);
+    handoffTarget.add(new Option(targetRoom ? `${sprite.data.name} / ${targetRoom.label}` : sprite.data.name, sprite.id));
+  }
+  const hasTarget = handoffTarget.options.length > 1;
+  handoffKind.value = 'message';
+  handoffText.value = '';
+  handoffError.textContent = hasTarget ? '' : 'Nenhum outro agente do mapa está disponível. Inicie um agente ou aguarde o fim de um turno.';
+  handoffTarget.disabled = !hasTarget;
+  handoffSend.disabled = !hasTarget;
+  handoff.showModal();
+}
+
+handoffCancel.addEventListener('click', () => handoff.close());
+handoff.addEventListener('cancel', (event) => {
+  if (handoffCancel.disabled) event.preventDefault();
+});
+document.getElementById('handoff-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const source = crew.sprites.get(handoffSource);
+  const target = crew.sprites.get(handoffTarget.value);
+  const text = handoffText.value.trim();
+  if (!text) {
+    handoffError.textContent = 'Escreva uma mensagem para enviar.';
+    return;
+  }
+  if (!source || !canReceiveHandoff(target, handoffSource)) {
+    handoffError.textContent = 'O destinatário ou a sessão de origem ficou indisponível. Abra a janela de novo para atualizar a lista.';
+    return;
+  }
+  const room = crew.rooms.get(source.data.roomId);
+  const context = [source.data.name, room?.label, room?.branch].filter(Boolean).join(' / ');
+  const intro = handoffKind.value === 'review'
+    ? 'Pedido de revisão enviado pelo usuário. Analise o trabalho descrito e responda com os achados, sem editar arquivos.'
+    : 'Mensagem encaminhada pelo usuário.';
+  handoffSend.disabled = true;
+  handoffCancel.disabled = true;
+  handoffError.textContent = 'Enviando…';
+  const result = await post(`/api/agents/${encodeURIComponent(target.id)}/message`, {
+    text: `${intro}\nOrigem: ${context}\n\n${text}`,
+  });
+  handoffSend.disabled = false;
+  handoffCancel.disabled = false;
+  if (!result.ok) {
+    handoffError.textContent = result.error;
+    return;
+  }
+  handoff.close();
+  panel.select(target.id);
+  invalidate();
+  toast('Mensagem encaminhada.');
 });
 
 const diffDialog = document.getElementById('room-diff');

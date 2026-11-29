@@ -188,6 +188,10 @@ body.no-panel #toasts { right: var(--space-md); }
   #toasts { left: var(--space-md); }
 }
 
+#agent-handoff { width: min(520px, 92vw); padding: var(--space-md); border: var(--rule-bar) solid var(--color-ink-rule); background: var(--color-paper); color: var(--color-ink); }
+#agent-handoff::backdrop { background: var(--color-backdrop); }
+#handoff-form { display: grid; gap: var(--space-xs); }
+
 #room-diff { width: min(860px, 92vw); max-height: 85vh; padding: var(--space-md); border: var(--rule-bar) solid var(--color-ink-rule); background: var(--color-paper); color: var(--color-ink); }
 #room-diff::backdrop { background: var(--color-backdrop); }
 .diff-controls { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-block: var(--space-sm); }

@@ -116,6 +116,27 @@
     <form method="dialog" class="dialog-actions"><button class="btn">Fechar</button></form>
   </dialog>
 
+  <dialog id="agent-handoff" aria-labelledby="handoff-title">
+    <form id="handoff-form">
+      <h2 id="handoff-title">Enviar a outro agente</h2>
+      <p id="handoff-source" class="dialog-room"></p>
+      <label for="handoff-target">Destinatário</label>
+      <select id="handoff-target" required></select>
+      <label for="handoff-kind">Tipo de mensagem</label>
+      <select id="handoff-kind">
+        <option value="message">Mensagem</option>
+        <option value="review">Pedido de revisão</option>
+      </select>
+      <label for="handoff-text">Mensagem ou foco da revisão</label>
+      <textarea id="handoff-text" rows="5" maxlength="4000" required></textarea>
+      <p class="chat-error" id="handoff-error" role="status"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="handoff-cancel">Cancelar</button>
+        <button type="submit" class="btn primary" id="handoff-send">Enviar</button>
+      </div>
+    </form>
+  </dialog>
+
   <div id="toasts" aria-live="polite"></div>
   <script type="module" src="js/main.js"></script>
 </body>

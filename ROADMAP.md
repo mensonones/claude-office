@@ -7,7 +7,7 @@ primeiro controle e segurança, depois visibilidade do trabalho, depois agentes 
 
 As Fases 1 a 3 estão concluídas. A Fase 3 inclui resumo Git, diff por arquivo, atalhos para o editor e a pasta, medidor de uso e notificações.
 
-**Próximo passo:** começar a Fase 4 com mensagens e pedidos de revisão entre agentes, iniciados pelo usuário.
+A Fase 4 começou com mensagens e pedidos de revisão encaminhados pelo usuário. O próximo passo é o quadro de tarefas do escritório.
 
 ## Base
 - [x] Mapa 2D em Canvas: uma sala por worktree/pasta, personagens por sessão e subagente
@@ -46,6 +46,7 @@ As Fases 1 a 3 estão concluídas. A Fase 3 inclui resumo Git, diff por arquivo,
 - [x] Ver o diff por arquivo no mapa, com visões separadas para alterações locais e commits da sala
 
 ## Fase 4: agentes colaborando
+- [x] Encaminhar mensagens e pedidos de revisão entre agentes pelo painel, com confirmação do usuário
 - [ ] "MCP do escritório" para agentes do mapa: ver colegas, mandar mensagem, pedir revisão
 - [ ] Quadro de tarefas (kanban no quadro branco): agentes livres pegam a próxima tarefa
 - [ ] Revisor automático: outro agente revisa o diff da worktree ao terminar
