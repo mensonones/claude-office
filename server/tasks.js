@@ -80,7 +80,7 @@ export class Tasks {
   dispatch() {
     for (const run of this.runner.runs.values()) {
       if (run.review || run.busy || run.closing || !run.child.stdin.writable) continue;
-      if (this.items.some((item) => item.roomId === run.roomId && item.review?.status === 'running')) continue;
+      if (this.items.some((item) => item.roomId === run.roomId && (item.status === 'working' || item.review?.status === 'running'))) continue;
       const task = this.items.find((item) => item.status === 'queued' && item.roomId === run.roomId);
       if (!task) continue;
       task.status = 'working';
