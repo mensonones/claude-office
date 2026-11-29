@@ -9,7 +9,8 @@ import { randomUUID } from 'node:crypto';
 
 const args = process.argv.slice(2);
 const ri = args.indexOf('--resume');
-const sessionId = ri >= 0 ? args[ri + 1] : randomUUID();
+// Como o real: --resume continua a mesma sessão; com --fork-session, vira uma sessão nova.
+const sessionId = ri >= 0 && !args.includes('--fork-session') ? args[ri + 1] : randomUUID();
 const cwd = process.cwd();
 const projects = process.env.CLAUDE_OFFICE_MOCK_PROJECTS;
 const transcript = projects

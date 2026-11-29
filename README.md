@@ -112,8 +112,10 @@ reiniciar o servidor. A lista dessas sessões e das salas fixadas fica em `data/
 
 Limites:
 
-- Só sessões **criadas pelo mapa** aceitam mensagens. Sessões abertas no app ou no terminal
-  continuam só de leitura, porque dois programas escrevendo na mesma sessão podem corrompê-la.
+- Só sessões **criadas pelo mapa** aceitam mensagens. O mapa nunca escreve em sessões abertas no
+  app ou no terminal, porque dois programas escrevendo na mesma sessão podem corrompê-la. Para
+  elas, o painel oferece **Continuar no mapa**: cria uma cópia com `--fork-session` (mesmo
+  histórico, id novo), e a original fica intacta. A cópia aparece como "<nome> · mapa".
 - O agente usa o seu plano do Claude, como se você rodasse `claude` no terminal.
 - Cada agente aberto é um processo do claude com ~200 MB. O mapa mantém no máximo **4** ao mesmo
   tempo (`CLAUDE_OFFICE_MAX_AGENTS`). Para abrir mais um, fecha o ocioso mais antigo, que continua

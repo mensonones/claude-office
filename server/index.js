@@ -6,6 +6,7 @@
 //   POST /api/agents/:id/message    manda mensagem (retoma a sessão se o processo fechou)
 //   POST /api/agents/:id/stop       interrompe o turno atual
 //   POST /api/agents/:id/permission responde a um pedido de permissão (allow/deny)
+//   POST /api/agents/:id/fork       continua uma sessão do app/terminal como cópia (--fork-session)
 //   POST /api/worktrees             cria worktree (sala nova) e, se vier tarefa, um agente nela
 //   POST /api/worktrees/remove      remove uma worktree limpa
 //   POST /api/worktrees/merge-preview  o que entraria na branch principal
@@ -159,8 +160,11 @@ async function api(req, res, url) {
       const tempId = runner.start({ roomId: body.roomId, prompt: body.prompt, mode: body.mode, name: body.name });
       return json(res, 202, { tempId });
     }
-    const m = url.pathname.match(/^\/api\/agents\/([\w-]+)\/(message|stop|permission)$/);
+    const m = url.pathname.match(/^\/api\/agents\/([\w-]+)\/(message|stop|permission|fork)$/);
     if (!m) return json(res, 404, { error: 'Rota desconhecida.' });
+    if (m[2] === 'fork') {
+      return json(res, 202, { tempId: runner.fork(m[1], { text: body.text, mode: body.mode, name: body.name }) });
+    }
     if (m[2] === 'message') await runner.message(m[1], body.text);
     else if (m[2] === 'permission') {
       if (body.decision !== 'allow' && body.decision !== 'deny') return json(res, 400, { error: 'Decisão inválida.' });

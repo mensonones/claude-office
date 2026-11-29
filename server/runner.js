@@ -119,23 +119,43 @@ export class Runner {
     idle.child.stdin.end();
   }
 
-  spawnRun({ cwd, roomId, mode, name, resume = null }) {
+  // "Continuar no mapa": cria uma cópia (--fork-session) de uma sessão aberta no app ou no
+  // terminal. A cópia tem o mesmo histórico e um id novo; a original só é lida, nunca escrita.
+  fork(sourceId, { text, mode = 'acceptEdits', name } = {}) {
+    const src = this.office.agents.get(sourceId);
+    if (!src) throw new Error('Sessão não encontrada.');
+    if (src.kind === 'sub') throw new Error('Subagentes não podem ser continuados; continue a sessão principal.');
+    const room = this.office.rooms.get(src.roomId);
+    if (!room || !fs.existsSync(room.path)) throw new Error('A pasta desta sessão não existe mais.');
+    if (!MODES.includes(mode)) throw new Error('Modo de permissão inválido.');
+    const first = String(text ?? '').trim();
+    if (!first) throw new Error('Escreva a primeira mensagem para a cópia.');
+    const run = this.spawnRun({
+      cwd: room.path, roomId: room.id, mode, name: clip(name || `${src.name} · mapa`, 50), resume: sourceId, fork: true,
+    });
+    this.send(run, first);
+    return run.tempId;
+  }
+
+  spawnRun({ cwd, roomId, mode, name, resume = null, fork = false }) {
     this.makeRoom();
     // --permission-prompt-tool stdio: o que o modo de permissão não decidir sozinho vira um
     // pedido (control_request "can_use_tool") que o mapa mostra para você aprovar ou negar.
     const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose',
       '--include-partial-messages', '--permission-mode', mode, '--permission-prompt-tool', 'stdio'];
     if (resume) args.push('--resume', resume);
+    if (fork) args.push('--fork-session');
     // Para testes: CLAUDE_OFFICE_CLAUDE_BIN pode apontar para um script .js (roda com o node).
     const [cmd, cmdArgs] = this.bin.endsWith('.js') ? [process.execPath, [this.bin, ...args]] : [this.bin, args];
     const child = spawn(cmd, cmdArgs, { cwd, env: cleanEnv(), windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
     const run = {
-      tempId: randomUUID(), child, cwd, roomId, mode, name, sessionId: resume,
+      // Numa cópia, o id só chega no init (é novo); numa retomada, já é o da sessão.
+      tempId: randomUUID(), child, cwd, roomId, mode, name, sessionId: fork ? null : resume, forkOf: fork ? resume : null,
       busy: false, pending: '', stderr: '', lastActive: Date.now(), typing: null, typingTimer: null,
       permissions: new Map(), // requestId -> pedido de permissão esperando você
     };
     this.all.add(run);
-    if (resume) {
+    if (resume && !fork) {
       this.runs.set(resume, run);
       this.office.upsertAgent(resume, { control: 'live' });
     }
@@ -196,7 +216,10 @@ export class Runner {
       run.sessionId = id;
       this.runs.set(id, run);
       if (!this.saved.sessions[id]) {
-        this.saved.sessions[id] = { cwd: run.cwd, roomId: run.roomId, mode: run.mode, name: run.name, created: new Date().toISOString() };
+        this.saved.sessions[id] = {
+          cwd: run.cwd, roomId: run.roomId, mode: run.mode, name: run.name, created: new Date().toISOString(),
+          ...(run.forkOf ? { forkOf: run.forkOf } : {}),
+        };
         this.save();
       }
       const existing = this.office.agents.get(id);

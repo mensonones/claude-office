@@ -270,8 +270,16 @@ export class Panel {
     const send = el('button', 'btn primary', 'Enviar');
     send.type = 'submit';
     const error = el('div', 'chat-error');
+    // Só para "Continuar no mapa": permissões da cópia.
+    const mode = el('select', 'chat-mode');
+    for (const [v, label] of [['acceptEdits', 'Aceitar edições'], ['default', 'Perguntar'], ['auto', 'Automático'], ['plan', 'Só planejar']]) {
+      const o = el('option', null, label);
+      o.value = v;
+      mode.append(o);
+    }
+    mode.title = 'Permissões da cópia no mapa';
     const actions = el('div', 'chat-actions');
-    actions.append(hint, stop, send);
+    actions.append(hint, mode, stop, send);
     box.append(note, input, actions, error);
 
     const submit = async () => {
@@ -279,7 +287,9 @@ export class Panel {
       if (!text || !this.selected || send.disabled) return;
       send.disabled = true;
       error.textContent = '';
-      const res = await this.onSend(this.selected, text);
+      const res = chat.forking
+        ? await this.onFork(this.selected, text, mode.value)
+        : await this.onSend(this.selected, text);
       send.disabled = false;
       if (res.ok) input.value = '';
       else error.textContent = res.error;
@@ -293,7 +303,8 @@ export class Panel {
       const res = await this.onStop(this.selected);
       error.textContent = res.ok ? '' : res.error;
     });
-    return { box, note, input, hint, stop, send, error, agentId: null };
+    const chat = { box, note, input, hint, mode, stop, send, error, actions, agentId: null, forking: false };
+    return chat;
   }
 
   // Cartão "o agente quer fazer X": Permitir / Permitir nesta sessão / Negar.
@@ -348,17 +359,37 @@ export class Panel {
     const c = this.chat;
     if (c.agentId !== s.id) { c.agentId = s.id; c.input.value = ''; c.error.textContent = ''; }
     const control = s.data.control;
+    const canRun = this.getConfig().canRun;
     const canTalk = s.kind !== 'sub' && (control === 'live' || control === 'resumable');
-    c.input.hidden = !canTalk;
-    c.box.querySelector('.chat-actions').hidden = !canTalk;
+    // Sessão do app/terminal: dá para continuar como cópia no mapa (a original não é tocada).
+    c.forking = !canTalk && s.kind !== 'sub' && canRun;
+    const showForm = canTalk || c.forking;
+    c.input.hidden = !showForm;
+    c.actions.hidden = !showForm;
+    c.mode.hidden = !c.forking;
+    if (s.kind === 'sub') {
+      c.note.textContent = 'Subagentes trabalham para o agente principal; fale com ele.';
+      c.note.hidden = false;
+      return;
+    }
+    if (c.forking) {
+      c.note.textContent = 'Esta sessão foi aberta no app ou no terminal, então o mapa não escreve nela. '
+        + 'Você pode continuá-la aqui como uma cópia: mesmo histórico, sessão nova. A original fica intacta.';
+      c.note.hidden = false;
+      c.input.placeholder = 'Primeira mensagem para a cópia…';
+      c.send.textContent = 'Continuar no mapa';
+      c.hint.textContent = '';
+      c.stop.hidden = true;
+      return;
+    }
     if (!canTalk) {
-      c.note.textContent = s.kind === 'sub'
-        ? 'Subagentes trabalham para o agente principal; fale com ele.'
-        : 'Esta sessão foi aberta no app ou no terminal. Responda a ela por lá.';
+      c.note.textContent = 'Esta sessão foi aberta no app ou no terminal. Responda a ela por lá.';
       c.note.hidden = false;
       return;
     }
     c.note.hidden = true;
+    c.input.placeholder = 'Mensagem para o agente… (Enter envia, Shift+Enter quebra linha)';
+    c.send.textContent = 'Enviar';
     const busy = ['working', 'thinking', 'waiting'].includes(s.data.status);
     c.hint.textContent = control === 'live' ? (busy ? 'trabalhando…' : 'conectado') : 'a sessão será retomada ao enviar';
     c.stop.hidden = !(control === 'live' && busy);

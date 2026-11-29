@@ -10,6 +10,8 @@
 }
 
 * { box-sizing: border-box; }
+/* O atributo hidden sempre esconde, mesmo em elementos com display definido no CSS. */
+[hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; }
 body {
   display: grid;
@@ -251,3 +253,8 @@ body.no-panel #toasts { right: 16px; }
 .merge-warn { color: #fbbf24; font-size: 13px; background: #2a2412; border: 1px solid #6b5418; border-radius: 6px; padding: 8px 10px; }
 .merge-ok { color: #4ade80; font-size: 13px; }
 .merge-err { color: #fca5a5; font-size: 13px; }
+.chat-mode {
+  background: var(--bg); color: var(--text);
+  border: 1px solid var(--line); border-radius: 6px;
+  font: inherit; font-size: 12px; padding: 3px 6px;
+}

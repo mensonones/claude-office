@@ -80,6 +80,11 @@ const panel = new Panel(document.getElementById('panel'), crew, view, {
   onUnpin: (roomId) => post('/api/rooms/unpin', { roomId }),
   onSend: (id, text) => post(`/api/agents/${encodeURIComponent(id)}/message`, { text }),
   onStop: (id) => post(`/api/agents/${encodeURIComponent(id)}/stop`, {}),
+  onFork: async (id, text, mode) => {
+    const res = await post(`/api/agents/${encodeURIComponent(id)}/fork`, { text, mode });
+    if (res.ok) { pendingRuns.add(res.tempId); toast('Criando a cópia da sessão no mapa…'); }
+    return res;
+  },
   onPermission: (id, requestId, decision, remember) =>
     post(`/api/agents/${encodeURIComponent(id)}/permission`, { requestId, decision, remember }),
 });

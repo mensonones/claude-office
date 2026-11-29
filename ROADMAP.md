@@ -32,7 +32,7 @@ primeiro controle e segurança, depois visibilidade do trabalho, depois agentes 
 - [x] Nova sala = nova worktree: cria a worktree (`git worktree add -b`) e já pode pôr um agente dentro
 - [x] Remover a sala/worktree pelo mapa (só quando estiver limpa e sem agente conectado)
 - [x] Juntar a worktree na branch principal pelo mapa (prévia antes; em conflito, desfaz e pode pedir ao agente da sala)
-- [ ] "Continuar no mapa" para sessões do app ou terminal (`--fork-session`, sem tocar na original)
+- [x] "Continuar no mapa" para sessões do app ou terminal (`--fork-session`, sem tocar na original)
 
 ## Fase 3: ver o resultado do trabalho
 - [ ] Git por sala: arquivos alterados, linhas a mais e a menos, commits à frente da principal
