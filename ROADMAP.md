@@ -28,8 +28,8 @@ A Fase 4 está concluída. O escritório tem encaminhamento entre agentes, ferra
 - [x] Repositório git e GitHub
 - [x] Desenho econômico com o mapa parado (8 quadros por segundo em vez de 60)
 - [x] Limite de agentes abertos ao mesmo tempo (`CLAUDE_OFFICE_MAX_AGENTS`)
-- [ ] Testes automáticos (`node:test`) para leitura de transcripts e controle de agentes, com o claude falso
-- [ ] Iniciar junto com o Windows (opcional)
+- [x] Testes automáticos (`node:test`) para leitura de transcripts e controle de agentes, com o claude falso
+- [x] Iniciar junto com o Windows (opcional, via Agendador de Tarefas)
 
 ## Fase 2: controle completo pelo mapa
 - [x] Aprovar permissões no mapa: Permitir, Permitir nesta sessão, Negar

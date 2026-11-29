@@ -100,6 +100,18 @@ npm start -- --port 4320 --hours 8
 
 Salas fixadas, sessões gerenciadas e o último evento de uso do plano ficam em `data/`, ignorado pelo Git. O medidor no topo aparece depois que o CLI envia dados das janelas de uso de 5 horas e semanal.
 
+### Iniciar com o Windows
+
+No PowerShell, na pasta do projeto, use os comandos abaixo para registrar, consultar ou remover a tarefa de logon:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/windows-startup.ps1 -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/windows-startup.ps1 -Action Status
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/windows-startup.ps1 -Action Remove
+```
+
+A tarefa usa a sua conta, inicia só o servidor em segundo plano no próximo logon e grava a saída em `data/startup.log`. Depois, abra [localhost:4317](http://localhost:4317/) quando quiser usar o mapa. Se registrar com `-Port 4320`, use essa porta no navegador. Se mover a pasta do projeto ou trocar a instalação do Node, remova a tarefa antes da mudança e registre-a novamente depois.
+
 ### Hooks opcionais
 
 Para melhorar os avisos de permissão e fim de turno de sessões externas, instale os hooks:
@@ -119,6 +131,8 @@ O servidor Node acompanha os transcripts JSONL do Claude Code, consulta o Git e 
 - [`public/`](public/) contém o mapa em Canvas 2D, a interface e o tema.
 - [`scripts/`](scripts/) contém o instalador de hooks e o simulador do CLI.
 - [`ROADMAP.md`](ROADMAP.md) acompanha as próximas fases.
+
+Rode `npm test` para verificar a leitura incremental de transcripts e o ciclo de controle de uma sessão. Os testes usam arquivos temporários e o Claude simulado, sem precisar de login.
 
 Para testar pedidos de permissão e respostas em tempo real sem usar o plano Claude, rode o simulador em um terminal PowerShell:
 
