@@ -3,3 +3,5 @@ node_modules/
 data/
 # artefatos do Hallmark (capturas e registros do redesign)
 .hallmark/
+# dados locais do Argus (revisões de código)
+.argus/
