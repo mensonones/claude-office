@@ -4,6 +4,18 @@ Acompanhe e converse com agentes do Claude Code em um escritório 2D em pixel ar
 
 O Claude Office roda localmente com Node.js e Canvas 2D, sem dependências npm. A interface Wayfind noturna adapta o mapa à janela e posiciona o painel de agentes abaixo do mapa em telas estreitas.
 
+![Claude Office em modo demonstração, com quatro salas em pixel art e a lista de agentes ao lado](docs/screenshots/escritorio.png)
+
+*Modo demonstração com projetos e sessões fictícios.*
+
+## O que dá para fazer
+
+- **Acompanhar o trabalho** no mapa, com agentes, subagentes, balões de atividade e histórico por sessão.
+- **Controlar agentes pelo navegador**, com conversa, interrupção, retomada e aprovação de ferramentas. Sessões externas podem continuar como cópias.
+- **Gerenciar worktrees do Git**, criar salas, consultar mudanças por arquivo e revisar uma prévia antes do merge.
+- **Distribuir tarefas e pedir revisão**, com fila por sala, revisor opcional e uma caixa de entrada para mensagens e pedidos entre agentes.
+- **Personalizar o escritório**, com luz por horário, rádio lo-fi, layout adaptável e uma linha do tempo para rever a atividade.
+
 ## Início rápido
 
 Você precisa de **Node.js 24** e um navegador. Use **Git** para criar e juntar worktrees. Para iniciar agentes pelo mapa, instale o **Claude Code CLI** e faça login nele.
@@ -14,7 +26,7 @@ cd claude-office
 npm run demo
 ```
 
-Abra [localhost:4317](http://localhost:4317/). A demonstração usa sessões simuladas e funciona sem login no Claude Code.
+Abra [localhost:4317](http://localhost:4317/). A demonstração usa sessões simuladas e funciona sem login no Claude Code. Use o modo real para criar agentes, gerenciar worktrees ou usar o quadro de tarefas.
 
 Para acompanhar suas sessões, encerre a demonstração e rode:
 
@@ -23,6 +35,8 @@ npm start
 ```
 
 O servidor procura sessões recentes em `~/.claude/projects`. Abra ou continue uma sessão do Claude Code para vê-la aparecer. O servidor escuta em `127.0.0.1`.
+
+> Se aparecer **Rota desconhecida** após atualizar o projeto, encerre o servidor Node anterior e rode `npm start` novamente. Recarregar a página atualiza a interface, mas o processo antigo continua usando as rotas que carregou quando iniciou.
 
 ## Usar o escritório
 
@@ -37,6 +51,11 @@ O servidor procura sessões recentes em `~/.claude/projects`. Abra ou continue u
 A legenda associa as estações às ações. A estante indica leitura, a mesa indica edição, o rack indica comandos e a mesa de reunião indica interação com subagentes. O marcador âmbar sinaliza que um agente está esperando você.
 
 ### Ambiente e linha do tempo
+
+<p>
+  <img src="docs/screenshots/celular.png" width="220" alt="Mapa em uma tela de celular, com a lista de salas abaixo">
+  <img src="docs/screenshots/radio.png" width="400" alt="Seletor de estação e volume da rádio do escritório">
+</p>
 
 Cada repositório recebe uma paleta compartilhada pelas suas salas. O escritório muda de luz conforme o relógio local. Use **Rádio** para tocar Hotmix LoFi, ChillSynth FM ou um stream de áudio HTTPS próprio. A rádio conecta ao selecionar uma estação. A estação e o volume ficam salvos no navegador. Use **Tocar** para ouvir a estação salva ao abrir a página ou reconectar depois de parar. A rádio continua tocando ao fechar o painel ou trocar de aba.
 
@@ -129,7 +148,8 @@ O servidor Node acompanha os transcripts JSONL do Claude Code, consulta o Git e 
 
 - [`server/`](server/) reúne HTTP, sessões, leitura dos transcripts, Git e hooks.
 - [`public/`](public/) contém o mapa em Canvas 2D, a interface e o tema.
-- [`scripts/`](scripts/) contém o instalador de hooks e o simulador do CLI.
+- [`scripts/`](scripts/) contém o instalador de hooks, o simulador do CLI e a inicialização opcional com o Windows.
+- [`test/`](test/) contém os testes de transcripts e controle de agentes.
 - [`ROADMAP.md`](ROADMAP.md) acompanha as próximas fases.
 
 Rode `npm test` para verificar a leitura incremental de transcripts e o ciclo de controle de uma sessão. Os testes usam arquivos temporários e o Claude simulado, sem precisar de login.
