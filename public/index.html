@@ -3,38 +3,48 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Claude Office</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Crect width='8' height='8' fill='%2314161c'/%3E%3Crect x='2' y='1' width='4' height='3' fill='%23f1c27d'/%3E%3Crect x='2' y='1' width='4' height='1' fill='%235a3825'/%3E%3Crect x='2' y='4' width='4' height='3' fill='%23e8925a'/%3E%3C/svg%3E">
+  <title>Claude Office: o escritório dos seus agentes Claude</title>
+  <meta name="description" content="Mapa 2D ao vivo dos agentes do Claude Code: uma sala por worktree, com conversa, permissões e git de cada sala.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;500;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header id="topbar">
-    <div class="brand"><span class="logo" aria-hidden="true"></span>Claude Office</div>
-    <div id="stats" class="stats"></div>
+    <a class="brand" href="/" aria-label="Claude Office, recarregar o mapa"><span class="logo" aria-hidden="true"></span>Claude Office</a>
+    <p id="stats" class="stats" aria-live="polite"></p>
     <div class="spacer"></div>
     <div id="usage" class="usage" hidden></div>
-    <span id="window" class="muted"></span>
-    <button id="toggle-notify" class="btn toggle" aria-pressed="false" title="Avisar (notificação do sistema) quando um agente terminar ou precisar de você e o mapa não estiver em foco">🔔</button>
-    <button id="toggle-legend" class="btn toggle" aria-pressed="true" title="Mostrar ou esconder a legenda">Legenda</button>
-    <button id="toggle-panel" class="btn toggle" aria-pressed="true" title="Mostrar ou esconder o painel lateral">Painel</button>
-    <button id="fit" class="btn" title="Enquadrar o escritório inteiro (ou dê dois cliques no mapa)">Enquadrar</button>
-    <div id="conn" class="conn">conectando…</div>
+    <span id="window" class="window"></span>
+    <span id="conn" class="conn">conectando…</span>
+    <div class="tools" role="group" aria-label="Visualização do mapa">
+      <button id="fit" type="button" class="btn" title="Enquadrar o escritório inteiro (ou dê dois cliques no mapa)">Enquadrar</button>
+      <button id="toggle-legend" type="button" class="btn toggle" aria-pressed="true" title="Mostrar ou esconder a legenda">Legenda</button>
+      <button id="toggle-panel" type="button" class="btn toggle" aria-pressed="true" title="Mostrar ou esconder o painel lateral">Painel</button>
+      <button id="toggle-notify" type="button" class="btn toggle icon" aria-pressed="false" aria-label="Notificações do sistema" title="Avisar (notificação do sistema) quando um agente terminar ou precisar de você e o mapa não estiver em foco">
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 2a4 4 0 0 0-4 4v3l-1.5 2.5h11L12 9V6a4 4 0 0 0-4-4Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6.5 13.5a1.5 1.5 0 0 0 3 0" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+      </button>
+    </div>
   </header>
   <main>
     <div id="stage">
-      <canvas id="view" aria-label="Mapa do escritório com os agentes"></canvas>
-      <div class="legend">
-        <span>📖 estante: lendo</span>
-        <span>✏️ mesa: editando</span>
-        <span>⌨️ rack: terminal</span>
-        <span>🌐 janela: web</span>
-        <span>📋 quadro: plano</span>
-        <span>🤝 reunião: subagentes</span>
-        <span>🛋️ sofá: ocioso</span>
-        <span class="hint">arraste para mover · roda para zoom · clique num agente</span>
-      </div>
+      <canvas id="view" aria-label="Mapa do escritório: cada sala é uma pasta ou worktree, cada personagem é um agente"></canvas>
+      <section class="legend" aria-label="Legenda do mapa">
+        <dl class="legend-keys">
+          <div><dt>Estante</dt><dd>lê código</dd></div>
+          <div><dt>Mesa</dt><dd>edita arquivos</dd></div>
+          <div><dt>Rack</dt><dd>roda comandos</dd></div>
+          <div><dt>Janela</dt><dd>pesquisa na web</dd></div>
+          <div><dt>Quadro</dt><dd>planeja</dd></div>
+          <div><dt>Reunião</dt><dd>chama subagentes</dd></div>
+          <div><dt>Sofá</dt><dd>ocioso</dd></div>
+        </dl>
+        <p class="legend-hint">Arraste para mover, role para dar zoom e clique num agente.</p>
+      </section>
     </div>
-    <aside id="panel"></aside>
+    <aside id="panel" aria-label="Salas e agentes"></aside>
   </main>
 
   <dialog id="new-agent">

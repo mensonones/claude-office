@@ -1,5 +1,5 @@
 // Painel lateral: lista de salas e agentes, e o histórico do agente selecionado.
-import { shortTool, stationForTool, TOOL_ICON } from './crew.js';
+import { shortTool } from './crew.js';
 
 export const STATUS = {
   working: { label: 'trabalhando', color: '#4ade80' },
@@ -45,18 +45,18 @@ const time = (ts) => new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit',
 
 function describe(act) {
   switch (act.kind) {
-    case 'think': return ['💭', act.text || `pensou${act.ms ? ` por ${Math.max(1, Math.round(act.ms / 1000))}s` : ''}`];
-    case 'say': return ['💬', act.text];
-    case 'tool': return [TOOL_ICON[stationForTool(act.tool)] || '🔧', `${shortTool(act.tool)}${act.text ? ` · ${act.text}` : ''}`];
-    case 'spawn': return ['🤝', `chamou ${act.sub || 'subagente'}: ${act.text || ''}`];
-    case 'prompt': return ['📩', act.text];
-    case 'handback': return ['📨', `entregou: ${act.text || 'resultado'}`];
-    case 'error': return ['⚠️', act.text || 'erro'];
-    case 'wait': return ['✋', act.text || 'esperando você'];
-    case 'interrupt': return ['⏹', 'interrompido por você'];
-    case 'allowed': return ['✅', `você permitiu ${act.tool || ''}: ${act.text || ''}`];
-    case 'denied': return ['🚫', `você negou ${act.tool || ''}: ${act.text || ''}`];
-    default: return ['•', act.text || act.kind];
+    case 'think': return ['Reflexão', act.text || `pensou${act.ms ? ` por ${Math.max(1, Math.round(act.ms / 1000))}s` : ''}`];
+    case 'say': return ['Resposta', act.text];
+    case 'tool': return ['Ferramenta', `${shortTool(act.tool)}${act.text ? ` — ${act.text}` : ''}`];
+    case 'spawn': return ['Delegação', `chamou ${act.sub || 'subagente'}: ${act.text || ''}`];
+    case 'prompt': return ['Mensagem', act.text];
+    case 'handback': return ['Entrega', `entregou: ${act.text || 'resultado'}`];
+    case 'error': return ['Erro', act.text || 'erro'];
+    case 'wait': return ['Pendente', act.text || 'esperando você'];
+    case 'interrupt': return ['Parada', 'interrompido por você'];
+    case 'allowed': return ['Permitido', `você permitiu ${act.tool || ''}: ${act.text || ''}`];
+    case 'denied': return ['Negado', `você negou ${act.tool || ''}: ${act.text || ''}`];
+    default: return ['Evento', act.text || act.kind];
   }
 }
 
@@ -166,16 +166,16 @@ export class Panel {
         const agents = byRoom.get(r.id) || [];
         const waiting = agents.some((s) => s.data.status === 'waiting');
         row.append(cb, name);
-        if (waiting) row.append(el('span', 'f-wait', '✋'));
+        if (waiting) row.append(el('span', 'f-wait', 'Pendente'));
         row.append(el('span', 'f-count', agents.length ? String(agents.length) : '–'));
         if (r.isWorktree && this.getConfig().canRun) {
-          const del = el('button', 'f-auto', '🗑');
+          const del = el('button', 'f-auto', 'Remover');
           del.title = 'Remover esta worktree do disco (o git só deixa se não houver alterações pendentes). A branch continua existindo.';
           del.addEventListener('click', () => this.onRemoveRoom(r.id));
           row.append(del);
         }
         if (r.pinned) {
-          const unpin = el('button', 'f-auto', '📌');
+          const unpin = el('button', 'f-auto', 'Desafixar');
           unpin.title = 'Sala fixada pelo mapa. Clique para desafixar (some quando ficar sem agente).';
           unpin.addEventListener('click', () => this.onUnpin(r.id));
           row.append(unpin);
@@ -246,7 +246,6 @@ export class Panel {
       sub.append(document.createTextNode(room.branch ? room.branch : room.path));
       const g = gitSummary(room.git);
       if (g) {
-        sub.append(document.createTextNode(' · '));
         sub.append(el('span', `git-${g.tone}`, g.short));
         sub.title = g.long;
       }
@@ -268,10 +267,10 @@ export class Panel {
         btn('pasta', 'Abrir a pasta no gerenciador de arquivos', () => this.onOpen(room.id, 'folder'));
         actions.append(el('span', 'room-actions-gap'));
         if (room.isWorktree) {
-          btn('⤴ juntar', `Juntar a branch ${room.branch || ''} na branch principal do repositório (mostra uma prévia antes)`, () => this.onMerge(room.id));
+          btn('Juntar', `Juntar a branch ${room.branch || ''} na branch principal do repositório (mostra uma prévia antes)`, () => this.onMerge(room.id));
         }
         if (room.mainRoot) {
-          btn('⎇ nova', 'Criar uma worktree nova (sala nova) a partir desta, com uma branch própria', () => this.onNewRoom(room.id));
+          btn('Nova sala', 'Criar uma worktree nova (sala nova) a partir desta, com uma branch própria', () => this.onNewRoom(room.id));
         }
         btn('+ agente', 'Iniciar um agente novo nesta sala', () => this.onNewAgent(room.id));
         box.append(actions);
@@ -279,11 +278,9 @@ export class Panel {
       for (const s of agents) {
         const row = el('button', `agent${s.id === this.selected ? ' sel' : ''}${s.kind === 'sub' ? ' sub' : ''}`);
         const st = STATUS[s.data.status] || STATUS.idle;
-        const dot = el('span', 'dot');
-        dot.style.background = st.color;
         const sw = el('span', 'swatch');
         sw.style.background = s.look.shirt;
-        row.append(dot, sw, el('span', 'agent-name', `${s.kind === 'sub' ? '↳ ' : ''}${s.data.name}`), el('span', 'agent-status', st.label));
+        row.append(sw, el('span', 'agent-name', `${s.kind === 'sub' ? '↳ ' : ''}${s.data.name}`), el('span', `agent-status state-${s.data.status}`, st.label));
         row.addEventListener('click', () => this.onSelect(s.id));
         box.append(row);
       }
@@ -382,7 +379,7 @@ export class Panel {
     p.box.hidden = false;
     p.agentId = s.id;
     p.requestId = req.requestId;
-    p.title.textContent = `✋ Quer usar ${req.tool}`;
+    p.title.textContent = `Quer usar ${req.tool}`;
     p.target.textContent = req.text;
     p.desc.textContent = req.description || '';
     p.desc.hidden = !req.description;
@@ -451,9 +448,9 @@ export class Panel {
     chip.style.borderColor = st.color;
     chip.style.color = st.color;
     meta.append(chip);
-    meta.append(el('span', 'chip muted', d.kind === 'sub' ? `subagente${d.agentType ? ` · ${d.agentType}` : ''}` : 'sessão'));
+    meta.append(el('span', 'chip muted', d.kind === 'sub' ? `subagente${d.agentType ? ` / ${d.agentType}` : ''}` : 'sessão'));
     if (d.model) meta.append(el('span', 'chip muted', d.model.replace(/^claude-/, '')));
-    if (d.control) meta.append(el('span', 'chip accent', d.control === 'live' ? 'do mapa · conectado' : 'do mapa'));
+    if (d.control) meta.append(el('span', 'chip accent', d.control === 'live' ? 'do mapa, conectado' : 'do mapa'));
     const room = this.crew.rooms.get(d.roomId);
     const where = el('div', 'detail-where', room ? room.path : '');
 

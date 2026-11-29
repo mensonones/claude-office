@@ -26,7 +26,6 @@ export function stationForTool(name = '') {
   return 'desk';
 }
 
-export const TOOL_ICON = { shelf: '📖', desk: '✏️', terminal: '⌨️', web: '🌐', meet: '🤝', board: '📋' };
 
 function stationFor(act, current) {
   const working = current && !['couch', 'coffee', 'stand'].includes(current);
@@ -50,14 +49,13 @@ function bubbleFor(act) {
     }
     case 'say': return { kind: 'say', text: act.text, until: now + Math.min(9000, 2500 + act.text.length * 35) };
     case 'tool': {
-      const icon = TOOL_ICON[stationForTool(act.tool)] || '🔧';
-      return { kind: 'tool', text: `${icon} ${shortTool(act.tool)}${act.text ? ` · ${act.text}` : ''}`, until: now + 2600 };
+      return { kind: 'tool', text: `${shortTool(act.tool)}${act.text ? ` — ${act.text}` : ''}`, until: now + 2600 };
     }
-    case 'spawn': return { kind: 'tool', text: `🤝 chamando ${act.sub || 'subagente'}${act.text ? `: ${act.text}` : ''}`, until: now + 4000 };
-    case 'prompt': return { kind: 'prompt', text: `📩 ${act.text}`, until: now + 5000 };
-    case 'handback': return { kind: 'say', text: '📨 entregando o resultado', until: now + 2500 };
-    case 'error': return { kind: 'error', text: `⚠️ ${act.text || 'erro na ferramenta'}`, until: now + 2600 };
-    case 'interrupt': return { kind: 'error', text: '⏹ interrompido', until: now + 2600 };
+    case 'spawn': return { kind: 'tool', text: `chamando ${act.sub || 'subagente'}${act.text ? `: ${act.text}` : ''}`, until: now + 4000 };
+    case 'prompt': return { kind: 'prompt', text: `${act.text}`, until: now + 5000 };
+    case 'handback': return { kind: 'say', text: 'entregando o resultado', until: now + 2500 };
+    case 'error': return { kind: 'error', text: `${act.text || 'erro na ferramenta'}`, until: now + 2600 };
+    case 'interrupt': return { kind: 'error', text: 'interrompido', until: now + 2600 };
     default: return null;
   }
 }
@@ -196,7 +194,7 @@ export class Crew {
       const last = [...s.log].reverse().find((x) => x.kind !== 'wait');
       const idle = a.status === 'idle' && Date.now() - (a.lastTs || 0) > 60_000;
       s.stationType = idle ? 'couch' : (last && stationFor(last, null)) || 'desk';
-      if (a.status === 'waiting') s.bubble = { kind: 'wait', text: `✋ ${a.statusText || 'esperando você'}`, until: 0 };
+      if (a.status === 'waiting') s.bubble = { kind: 'wait', text: `${a.statusText || 'esperando você'}`, until: 0 };
     } else {
       s.spawning = true;
     }
@@ -243,7 +241,7 @@ export class Crew {
     s.data.statusText = text || null;
     if (status === 'waiting') {
       s.log.push({ kind: 'wait', text: text || 'esperando você', ts: Date.now() });
-      s.bubble = { kind: 'wait', text: `✋ ${text || 'esperando você'}`, until: 0 };
+      s.bubble = { kind: 'wait', text: `${text || 'esperando você'}`, until: 0 };
     } else if (s.bubble?.kind === 'wait') {
       s.bubble = null;
     }
@@ -293,7 +291,7 @@ export class Crew {
     if (s.leaving) return;
     const parent = this.sprites.get(s.data.parentId);
     if (parent && !parent.offstage && !s.offstage) this.envelope(s, parent);
-    s.bubble = { kind: 'say', text: '📨 entregando o resultado', until: performance.now() + 2500 };
+    s.bubble = { kind: 'say', text: 'entregando o resultado', until: performance.now() + 2500 };
     setTimeout(() => this.leave(s), 1400);
   }
 
@@ -376,7 +374,7 @@ export class Crew {
       }
 
       if (s.bubble && s.bubble.until && now > s.bubble.until) {
-        s.bubble = s.data.status === 'waiting' ? { kind: 'wait', text: `✋ ${s.data.statusText || 'esperando você'}`, until: 0 } : null;
+        s.bubble = s.data.status === 'waiting' ? { kind: 'wait', text: `${s.data.statusText || 'esperando você'}`, until: 0 } : null;
       }
     }
 

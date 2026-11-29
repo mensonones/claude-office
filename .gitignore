@@ -1,3 +1,5 @@
 node_modules/
 # sessões iniciadas pelo mapa (ids e pastas locais)
 data/
+# artefatos do Hallmark (capturas e registros do redesign)
+.hallmark/

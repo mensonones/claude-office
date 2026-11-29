@@ -249,7 +249,7 @@ function openNewAgent(roomId) {
   const room = crew.rooms.get(roomId);
   if (!room) return;
   dlgRoom = roomId;
-  document.getElementById('new-agent-room').textContent = room.isWorktree ? `${room.repo} / ${room.label} · ${room.path}` : room.path;
+  document.getElementById('new-agent-room').textContent = room.isWorktree ? `${room.repo} / ${room.label} / ${room.path}` : room.path;
   document.getElementById('new-agent-error').textContent = '';
   dlg.showModal();
   document.getElementById('new-agent-prompt').focus();
@@ -319,7 +319,7 @@ world.colsFor = bestCols;
 function frameBox(b, maxZoom = MAX_ZOOM) {
   invalidate();
   const a = freeArea();
-  cam.z = Math.max(0.4, Math.min(maxZoom, Math.min(a.w / (b.w * T), a.h / (b.h * T))));
+  cam.z = Math.min(maxZoom, a.w / (b.w * T), a.h / (b.h * T));
   cam.x = (b.x + b.w / 2) * T - (a.x + a.w / 2) / cam.z;
   cam.y = (b.y + b.h / 2) * T - (a.y + a.h / 2) / cam.z;
 }
@@ -462,13 +462,17 @@ function wrap(text, maxW, maxLines) {
   return lines;
 }
 
+const theme = getComputedStyle(document.documentElement);
+const color = (name) => theme.getPropertyValue(`--color-${name}`).trim();
+const font = (size, weight = 400) => `${weight} ${size}px ${theme.getPropertyValue('--font-body').trim()}`;
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const BUBBLE = {
-  say: { bg: '#ffffff', fg: '#1f2430', font: '12px ui-sans-serif, system-ui, "Segoe UI", sans-serif' },
-  think: { bg: '#efe9ff', fg: '#3d2f73', font: 'italic 12px ui-sans-serif, system-ui, "Segoe UI", sans-serif' },
-  tool: { bg: '#1f2430', fg: '#d6e4ff', font: '11px ui-monospace, "Cascadia Code", Consolas, monospace' },
-  prompt: { bg: '#fff3d1', fg: '#5a4500', font: '12px ui-sans-serif, system-ui, "Segoe UI", sans-serif' },
-  wait: { bg: '#ffd166', fg: '#3a2a00', font: 'bold 12px ui-sans-serif, system-ui, "Segoe UI", sans-serif' },
-  error: { bg: '#ffd9d6', fg: '#7a1c14', font: '12px ui-sans-serif, system-ui, "Segoe UI", sans-serif' },
+  say: { bg: color('paper-2'), fg: color('ink'), font: font(12) },
+  think: { bg: color('paper-3'), fg: color('accent'), font: font(12) },
+  tool: { bg: color('paper-2'), fg: color('ink-2'), font: font(11) },
+  prompt: { bg: color('paper-2'), fg: color('accent-2'), font: font(12) },
+  wait: { bg: color('accent-2'), fg: color('on-amber'), font: font(12, 800) },
+  error: { bg: color('paper-2'), fg: color('error'), font: font(12) },
 };
 
 function roundRect(x, y, w, h, r) {
@@ -494,7 +498,7 @@ function drawBubble(s, sx, sy, selected) {
   const x = Math.round(sx - w / 2), y = Math.round(sy - h - 10);
   ctx.globalAlpha = selected || !panel.selected ? 1 : 0.8;
   ctx.fillStyle = st.bg;
-  ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+  ctx.strokeStyle = color('ink-rule');
   ctx.lineWidth = 1;
   roundRect(x, y, w, h, 7);
   ctx.fill();
@@ -527,32 +531,32 @@ function drawOverlay(t) {
     const sub = room.isWorktree ? room.repo : room.branch || '';
     const g = gitSummary(room.git);
     const gitText = g ? g.short : '';
-    const sep = sub && gitText ? ' · ' : '';
-    ctx.font = 'bold 13px ui-sans-serif, system-ui, "Segoe UI", sans-serif';
+    const sep = sub && gitText ? '  ' : '';
+    ctx.font = font(13, 800);
     const w1 = ctx.measureText(title).width;
-    ctx.font = '11px ui-sans-serif, system-ui, "Segoe UI", sans-serif';
+    ctx.font = font(11);
     const wSub = sub ? ctx.measureText(sub + sep).width : 0;
     const wGit = gitText ? ctx.measureText(gitText).width : 0;
     const w2 = wSub + wGit;
     const w = Math.max(w1, w2) + 20;
     const h = sub || gitText ? 34 : 22;
     const x = sx - w / 2, y = sy - h - 4;
-    ctx.fillStyle = 'rgba(20,22,28,0.88)';
+    ctx.fillStyle = color('paper-2');
     roundRect(x, y, w, h, 6);
     ctx.fill();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    ctx.fillStyle = '#f1f3f7';
-    ctx.font = 'bold 13px ui-sans-serif, system-ui, "Segoe UI", sans-serif';
+    ctx.fillStyle = color('ink');
+    ctx.font = font(13, 800);
     ctx.fillText(title, sx, y + 4);
     ctx.textAlign = 'left';
     if (sub || gitText) {
-      ctx.font = '11px ui-sans-serif, system-ui, "Segoe UI", sans-serif';
+      ctx.font = font(11);
       const x0 = sx - w2 / 2;
-      ctx.fillStyle = '#9aa1ad';
+      ctx.fillStyle = color('muted');
       if (sub) ctx.fillText(sub + sep, x0, y + 19);
       if (gitText) {
-        ctx.fillStyle = { dirty: '#fbbf24', ahead: '#4ade80', clean: '#9aa1ad' }[g.tone];
+        ctx.fillStyle = { dirty: color('accent-2'), ahead: color('success'), clean: color('muted') }[g.tone];
         ctx.fillText(gitText, x0 + wSub, y + 19);
       }
     }
@@ -593,7 +597,7 @@ function drawOverlay(t) {
     }
 
     if (selected || s.id === hoverId || cam.z >= 2.2) {
-      ctx.font = `${selected ? 'bold ' : ''}11px ui-sans-serif, system-ui, "Segoe UI", sans-serif`;
+      ctx.font = font(11, selected ? 800 : 400);
       const label = s.data.name.length > 26 ? `${s.data.name.slice(0, 25)}…` : s.data.name;
       const w = ctx.measureText(label).width + 10;
       ctx.fillStyle = 'rgba(20,22,28,0.8)';
@@ -605,14 +609,14 @@ function drawOverlay(t) {
     }
 
     if (st === 'waiting') {
-      const bounce = Math.sin(t * 6) * 3;
+      const bounce = reduceMotion.matches ? 0 : Math.sin(t * 6) * 3;
       ctx.font = 'bold 18px ui-sans-serif, system-ui, sans-serif';
       ctx.fillStyle = '#ffd166';
       ctx.strokeStyle = '#3a2a00';
       ctx.lineWidth = 3;
       ctx.strokeText('!', hx - 3, hy - 22 + bounce);
       ctx.fillText('!', hx - 3, hy - 22 + bounce);
-    } else if (st === 'idle' && Date.now() - (s.data.lastTs || 0) > 60_000 && !s.bubble) {
+    } else if (!reduceMotion.matches && st === 'idle' && Date.now() - (s.data.lastTs || 0) > 60_000 && !s.bubble) {
       ctx.font = 'bold 12px ui-sans-serif, system-ui, sans-serif';
       ctx.fillStyle = 'rgba(200,210,230,0.9)';
       const k = (t * 0.8) % 1;
@@ -633,7 +637,7 @@ function drawOverlay(t) {
 
   if (!world.rooms.length) {
     const { w, h } = viewSize();
-    ctx.fillStyle = '#9aa1ad';
+    ctx.fillStyle = color('muted');
     ctx.font = '15px ui-sans-serif, system-ui, "Segoe UI", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(crew.rooms.size
@@ -687,7 +691,7 @@ function frame(now) {
 
   const dpr = window.devicePixelRatio || 1;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = '#0f1116';
+  ctx.fillStyle = color('stage');
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   ctx.setTransform(dpr * cam.z, 0, 0, dpr * cam.z, -cam.x * cam.z * dpr, -cam.y * cam.z * dpr);
@@ -719,7 +723,11 @@ function updateStats() {
   const working = count('working') + count('thinking');
   if (working) parts.push(`${working} trabalhando`);
   if (count('waiting')) parts.push(`${count('waiting')} esperando você`);
-  statsEl.textContent = parts.join(' · ');
+  statsEl.replaceChildren(...parts.map((part) => {
+    const label = document.createElement('span');
+    label.textContent = part;
+    return label;
+  }));
   statsEl.classList.toggle('alert', count('waiting') > 0);
 }
 
@@ -741,7 +749,7 @@ function renderUsage(u) {
     fill.style.width = `${Math.min(100, pct)}%`;
     bar.append(fill);
     box.append(document.createTextNode(`${label} ${pct}%`), bar);
-    box.title = `${label}: ${pct}% usado${w.resetsAt ? ` · renova ${when(w.resetsAt)}` : ''}`;
+    box.title = `${label}: ${pct}% usado${w.resetsAt ? `, renova ${when(w.resetsAt)}` : ''}`;
     return box;
   };
   const parts = [item('5h', u.fiveHour, hm), item('semana', u.week, day)].filter(Boolean);
@@ -790,12 +798,12 @@ function notifyPermission(agent) {
   const req = agent.permission;
   if (!req || seenPermissions.has(req.requestId)) return;
   seenPermissions.add(req.requestId);
-  if (panel.selected !== agent.id) toast(`✋ ${agent.name} quer usar ${req.tool}. Clique no agente para responder.`, 'info', 8000);
+  if (panel.selected !== agent.id) toast(`${agent.name} quer usar ${req.tool}. Clique no agente para responder.`, 'info', 8000);
 }
 
 function connect() {
   const es = new EventSource('/events');
-  es.onopen = () => { connEl.textContent = config.demo ? 'ao vivo · demonstração' : 'ao vivo'; connEl.className = 'conn on'; };
+  es.onopen = () => { connEl.textContent = config.demo ? 'demonstração ao vivo' : 'ao vivo'; connEl.className = 'conn on'; };
   es.onerror = () => { connEl.textContent = 'reconectando…'; connEl.className = 'conn off'; };
   es.onmessage = (e) => {
     invalidate();
@@ -803,7 +811,7 @@ function connect() {
     switch (ev.t) {
       case 'snapshot':
         config = ev.config || config;
-        connEl.textContent = config.demo ? 'ao vivo · demonstração' : 'ao vivo';
+        connEl.textContent = config.demo ? 'demonstração ao vivo' : 'ao vivo';
         document.getElementById('window').textContent = `sessões das últimas ${config.hours}h`;
         crew.reset(ev);
         renderUsage(ev.usage);

@@ -2,14 +2,21 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<meta name="description" content="Inspecione as coordenadas dos sprites do Claude Office.">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../base.css">
 <title>Inspetor de tiles</title>
 <style>
-  body { background: #222; color: #ddd; font: 12px system-ui; margin: 4px; }
+  body { background: var(--color-paper); color: var(--color-ink); font: var(--text-xs) var(--font-body); margin: var(--space-2xs); }
+  .tile-sheet { overflow: auto; }
+  .tile-sheet:active { outline: var(--rule-hair) solid var(--color-muted); }
   canvas { image-rendering: pixelated; display: block; }
 </style>
 </head>
 <body>
-<canvas id="c"></canvas>
+<div class="tile-sheet" tabindex="0" role="region" aria-label="Folha de sprites">
+  <canvas id="c" aria-label="Grade de sprites numerados"></canvas>
+</div>
 <script>
 // Uso: tiles.html?sheet=urban|indoor&x=0&y=0&w=14&h=10&s=2
 const q = new URLSearchParams(location.search);
