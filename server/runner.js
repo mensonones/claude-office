@@ -65,15 +65,15 @@ export class Runner {
 
   // ---- ações vindas do mapa ----
 
-  start({ roomId, prompt, mode = 'acceptEdits', name }) {
+  start({ roomId, prompt, mode = 'acceptEdits', name, review = false }, onTurn) {
     const room = this.office.rooms.get(roomId);
     if (!room) throw new Error('Sala não encontrada.');
     if (!fs.existsSync(room.path)) throw new Error(`A pasta da sala não existe mais: ${room.path}`);
     if (!MODES.includes(mode)) throw new Error('Modo de permissão inválido.');
     const text = String(prompt ?? '').trim();
     if (!text) throw new Error('Escreva o que o agente deve fazer.');
-    const run = this.spawnRun({ cwd: room.path, roomId: room.id, mode, name: clip(name || text, 50) });
-    this.send(run, text);
+    const run = this.spawnRun({ cwd: room.path, roomId: room.id, mode, name: clip(name || text, 50), review });
+    this.send(run, text, onTurn);
     return run.tempId;
   }
 
@@ -91,7 +91,7 @@ export class Runner {
       const saved = this.saved.sessions[id];
       if (!saved) throw new Error('Esta sessão não foi iniciada pelo mapa. Responda a ela no app ou no terminal onde ela está aberta.');
       if (!fs.existsSync(saved.cwd)) throw new Error(`A pasta da sessão não existe mais: ${saved.cwd}`);
-      run = this.spawnRun({ cwd: saved.cwd, roomId: saved.roomId, mode: saved.mode, name: saved.name, resume: id });
+      run = this.spawnRun({ cwd: saved.cwd, roomId: saved.roomId, mode: saved.mode, name: saved.name, resume: id, review: Boolean(saved.review) });
     }
     this.send(run, text);
   }
@@ -139,7 +139,7 @@ export class Runner {
     return run.tempId;
   }
 
-  spawnRun({ cwd, roomId, mode, name, resume = null, fork = false }) {
+  spawnRun({ cwd, roomId, mode, name, resume = null, fork = false, review = false }) {
     this.makeRoom();
     // --permission-prompt-tool stdio: o que o modo de permissão não decidir sozinho vira um
     // pedido (control_request "can_use_tool") que o mapa mostra para você aprovar ou negar.
@@ -152,7 +152,7 @@ export class Runner {
     const child = spawn(cmd, cmdArgs, { cwd, env: cleanEnv(), windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
     const run = {
       // Numa cópia, o id só chega no init (é novo); numa retomada, já é o da sessão.
-      tempId: randomUUID(), child, cwd, roomId, mode, name, sessionId: fork ? null : resume, forkOf: fork ? resume : null,
+      tempId: randomUUID(), child, cwd, roomId, mode, name, review, sessionId: fork ? null : resume, forkOf: fork ? resume : null,
       busy: false, pending: '', stderr: '', lastActive: Date.now(), typing: null, typingTimer: null,
       permissions: new Map(), // requestId -> pedido de permissão esperando você
     };
@@ -233,6 +233,7 @@ export class Runner {
         this.saved.sessions[id] = {
           cwd: run.cwd, roomId: run.roomId, mode: run.mode, name: run.name, created: new Date().toISOString(),
           ...(run.forkOf ? { forkOf: run.forkOf } : {}),
+          ...(run.review ? { review: true } : {}),
         };
         this.save();
       }

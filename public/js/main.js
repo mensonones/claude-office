@@ -134,8 +134,13 @@ async function refreshTasks() {
       item.append(mergeEl('p', 'muted', crew.rooms.get(task.roomId)?.label || 'Sala indisponível'));
       item.append(mergeEl('p', null, task.text));
       if (task.error) item.append(mergeEl('p', 'chat-error', task.error));
+      if (task.review) {
+        const labels = { running: 'Revisão em andamento', done: 'Revisão concluída', failed: 'Revisão falhou', skipped: 'Revisão não iniciada' };
+        item.append(mergeEl('strong', null, labels[task.review.status]));
+        if (task.review.text) item.append(mergeEl('p', 'task-review-text', task.review.text));
+      }
       if (status === 'attention') item.append(taskAction(task.id, 'retry', 'Recolocar na fila'));
-      if (status !== 'working') item.append(taskAction(task.id, 'remove', 'Remover'));
+      if (status !== 'working' && task.review?.status !== 'running') item.append(taskAction(task.id, 'remove', 'Remover'));
       section.append(item);
     }
     columns.append(section);
@@ -158,6 +163,7 @@ taskForm.addEventListener('submit', async (event) => {
     roomId: taskRoom.value,
     title: document.getElementById('task-name').value,
     text: document.getElementById('task-text').value,
+    autoReview: document.getElementById('task-review').checked,
   });
   submit.disabled = false;
   taskStatus.textContent = result.ok ? 'Tarefa adicionada.' : result.error;
