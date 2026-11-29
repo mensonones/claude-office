@@ -101,12 +101,12 @@ export class Runner {
 
   stop(id) {
     const run = this.runs.get(id);
-    if (!run) return;
-    run.interrupted = true;
+    if (!run?.activeTurn) return;
+    run.activeTurn.interrupted = true;
     // Pede para interromper o turno; se o processo não obedecer, encerra à força.
     this.write(run, { type: 'control_request', request_id: randomUUID(), request: { subtype: 'interrupt' } });
     clearTimeout(run.stopTimer);
-    run.stopTimer = setTimeout(() => { if (run.busy) this.kill(run); }, STOP_GRACE_MS);
+    run.stopTimer = setTimeout(() => { if (run.activeTurn?.interrupted) this.kill(run); }, STOP_GRACE_MS);
   }
 
   // ---- processos ----
@@ -163,7 +163,7 @@ export class Runner {
     const run = {
       // Numa cópia, o id só chega no init (é novo); numa retomada, já é o da sessão.
       tempId: randomUUID(), child, cwd, roomId, mode, name, review, mcpKey, sessionId: fork ? null : resume, forkOf: fork ? resume : null,
-      busy: false, pending: '', stderr: '', lastActive: Date.now(), typing: null, typingTimer: null,
+      busy: false, activeTurn: null, turnQueue: [], pending: '', stderr: '', lastActive: Date.now(), typing: null, typingTimer: null,
       permissions: new Map(), // requestId -> pedido de permissão esperando você
     };
     this.all.add(run);
@@ -189,7 +189,12 @@ export class Runner {
     child.stderr.on('data', (c) => { run.stderr = (run.stderr + c).slice(-2000); });
     child.stdin.on('error', () => { /* processo já saiu */ });
     child.on('error', (err) => {
-      this.finishTurn(run, false);
+      this.failTurns(run);
+      this.all.delete(run);
+      if (run.sessionId && this.runs.get(run.sessionId) === run) {
+        this.runs.delete(run.sessionId);
+        this.office.upsertAgent(run.sessionId, { control: this.controlOf(run.sessionId) });
+      }
       const message = err.code === 'ENOENT'
         ? 'Não encontrei o comando "claude". Instale o Claude Code ou defina CLAUDE_OFFICE_CLAUDE_BIN.'
         : err.message;
@@ -197,14 +202,14 @@ export class Runner {
     });
     child.on('exit', (code) => {
       clearTimeout(run.stopTimer);
-      this.finishTurn(run, false);
+      this.failTurns(run);
       this.all.delete(run);
       const id = run.sessionId;
       if (id && this.runs.get(id) === run) this.runs.delete(id);
       if (id) {
         if (run.permissions.size) { run.permissions.clear(); this.publishPermission(run); }
         this.office.upsertAgent(id, { control: this.controlOf(id) });
-        if (run.busy) this.office.setStatus(id, 'idle');
+        this.office.setStatus(id, 'idle');
       } else if (code !== 0) {
         this.office.send({ t: 'run-error', tempId: run.tempId, message: clip(run.stderr, 400) || `O claude saiu com código ${code}.` });
       }
@@ -216,21 +221,30 @@ export class Runner {
     if (run.child.stdin.writable) run.child.stdin.write(`${JSON.stringify(obj)}\n`);
   }
 
-  finishTurn(run, ok, result) {
-    const callback = run.onTurn;
-    run.onTurn = null;
-    if (callback) callback({ ok: ok && !run.interrupted, result });
+  failTurns(run) {
+    run.closing = true;
+    const turns = [run.activeTurn, ...run.turnQueue];
+    run.activeTurn = null;
+    run.turnQueue.length = 0;
+    run.busy = false;
+    if (run.sessionId) this.office.setStatus(run.sessionId, 'idle');
+    for (const turn of turns) turn?.onTurn?.({ ok: false });
   }
 
   send(run, text, onTurn = null) {
-    if (!run.busy) {
-      run.onTurn = onTurn;
-      run.interrupted = false;
-    }
-    this.write(run, { type: 'user', message: { role: 'user', content: text } });
-    run.busy = true;
+    if (run.closing || !run.child.stdin.writable) throw new Error('O processo do agente está encerrando.');
+    if (run.turnQueue.length >= 20) throw new Error('Há muitas mensagens na fila deste agente.');
+    run.turnQueue.push({ text, onTurn, interrupted: false });
+    if (!run.activeTurn) this.startNextTurn(run);
+  }
+
+  startNextTurn(run) {
+    const turn = run.turnQueue.shift();
+    run.activeTurn = turn ?? null;
+    run.busy = Boolean(turn);
     run.lastActive = Date.now();
-    if (run.sessionId) this.office.setStatus(run.sessionId, 'working');
+    if (run.sessionId) this.office.setStatus(run.sessionId, turn ? 'working' : 'idle');
+    if (turn) this.write(run, { type: 'user', message: { role: 'user', content: turn.text } });
   }
 
   onEvent(run, o) {
@@ -292,16 +306,19 @@ export class Runner {
       return;
     }
 
-    if (o.type === 'result') {
-      run.busy = false;
-      run.lastActive = Date.now();
+    if (o.type === 'result' && run.activeTurn) {
+      const finished = run.activeTurn;
       clearTimeout(run.stopTimer);
       if (run.permissions.size) { run.permissions.clear(); this.publishPermission(run); }
       if (o.is_error && typeof o.result === 'string' && o.result) {
         this.office.act(id, { kind: 'error', text: clip(o.result, 300) });
       }
-      this.office.setStatus(id, 'idle');
-      this.finishTurn(run, o.subtype === 'success' && !o.is_error, o.result);
+      if (run.child.stdin.writable && !run.closing) this.startNextTurn(run);
+      else {
+        run.activeTurn = null;
+        this.failTurns(run);
+      }
+      finished.onTurn?.({ ok: o.subtype === 'success' && !o.is_error && !finished.interrupted, result: o.result });
     }
   }
 

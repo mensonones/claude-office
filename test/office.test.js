@@ -102,3 +102,31 @@ test('Claude simulado inicia, pede permissão, recebe mensagem, interrompe e ret
   await idle();
   assert.ok(agent().log.some((activity) => activity.kind === 'allowed'));
 });
+
+test('resultados respeitam a fila e nunca completam o turno seguinte', () => {
+  const runner = Object.create(Runner.prototype);
+  const sent = [];
+  const statuses = [];
+  const completed = [];
+  runner.office = { setStatus: (_, status) => statuses.push(status) };
+  const run = {
+    sessionId: 'test', activeTurn: null, turnQueue: [], permissions: new Map(),
+    child: { stdin: { writable: true, write: (line) => sent.push(JSON.parse(line).message.content) } },
+  };
+  const result = (text) => runner.onEvent(run, { type: 'result', subtype: 'success', result: text });
+  runner.send(run, 'Manual A');
+  runner.send(run, 'Manual B');
+  assert.deepEqual(sent, ['Manual A']);
+  result('resposta A');
+  assert.equal(run.busy, true);
+  assert.deepEqual(sent, ['Manual A', 'Manual B']);
+  runner.send(run, 'Tarefa C', (outcome) => completed.push(outcome));
+  result('resposta B');
+  assert.deepEqual(completed, []);
+  assert.deepEqual(sent, ['Manual A', 'Manual B', 'Tarefa C']);
+  assert.ok(statuses.every((state) => state === 'working'));
+  result('resposta C');
+  assert.deepEqual(completed, [{ ok: true, result: 'resposta C' }]);
+  assert.equal(run.busy, false);
+  assert.equal(statuses.at(-1), 'idle');
+});
