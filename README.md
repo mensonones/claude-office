@@ -4,7 +4,7 @@ Cada worktree é uma sala. Acompanhe agentes do Claude Code em um escritório 2D
 
 O Claude Office roda localmente com Node.js e Canvas 2D, sem dependências npm. A interface Wayfind noturna adapta o mapa à janela e posiciona o painel de agentes abaixo do mapa em telas estreitas.
 
-![Claude Office em modo demonstração, com quatro salas em pixel art e a lista de agentes ao lado](docs/screenshots/escritorio.png)
+![Claude Office em modo demonstração: quatro salas em pixel art com os logos da stack nas placas, a rádio tocando e um agente pedindo permissão, com a lista de agentes ao lado](docs/screenshots/escritorio.png)
 
 *Modo demonstração com projetos e sessões fictícios.*
 
@@ -54,11 +54,11 @@ A legenda associa as estações às ações. A estante indica leitura, a mesa in
 ### Ambiente e linha do tempo
 
 <p>
-  <img src="docs/screenshots/celular.png" width="220" alt="Mapa em uma tela de celular, com a lista de salas abaixo">
-  <img src="docs/screenshots/radio.png" width="400" alt="Seletor de estação e volume da rádio do escritório">
+  <img src="docs/screenshots/celular.png" width="220" alt="Mapa em uma tela de celular, com a legenda e a lista de salas abaixo">
+  <img src="docs/screenshots/radio.png" width="400" alt="Janela da rádio do escritório tocando Hotmix LoFi, com seletor de estação e volume">
 </p>
 
-Cada repositório recebe uma paleta compartilhada pelas suas salas. O escritório muda de luz conforme o relógio local. Use **Rádio** para tocar Hotmix LoFi, ChillSynth FM ou um stream de áudio HTTPS próprio. A rádio conecta ao selecionar uma estação. A estação e o volume ficam salvos no navegador. Use **Tocar** para ouvir a estação salva ao abrir a página ou reconectar depois de parar. A rádio continua tocando ao fechar o painel ou trocar de aba.
+Cada repositório recebe uma paleta compartilhada pelas suas salas. O escritório muda de luz conforme o relógio local. Use **Rádio** para tocar Hotmix LoFi, ChillSynth FM ou um stream de áudio HTTPS próprio. A rádio conecta ao selecionar uma estação. A estação e o volume ficam salvos no navegador. Use **Tocar** para ouvir a estação salva ao abrir a página ou reconectar depois de parar. A rádio continua tocando ao fechar o painel ou trocar de aba. Enquanto toca, o botão mostra a estação em azul, e um radinho em cima da estante de cada sala solta notas.
 
 **Linha do tempo** registra a posição e a atividade dos agentes a cada cinco segundos, por até oito horas enquanto a aba fica aberta. Arraste o cursor para escolher um momento ou reproduza em 30×, 120× ou 300×. A gravação fica em memória e é descartada ao recarregar a página.
 
