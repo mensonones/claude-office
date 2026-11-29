@@ -5,6 +5,7 @@ import { Panel, STATUS, gitSummary } from './ui.js';
 import { View } from './view.js';
 import { loadSprites } from './sprites.js';
 import { setupReplay } from './replay.js';
+import { setupWorkflows } from './workflows.js';
 import { setupRadio } from './radio.js';
 import { lightAt, setupAmbience } from './ambience.js';
 
@@ -100,6 +101,10 @@ const panel = new Panel(document.getElementById('panel'), crew, view, {
     post(`/api/agents/${encodeURIComponent(id)}/permission`, { requestId, decision, remember }),
 });
 
+const workflows = setupWorkflows({
+  post, getRooms: () => crew.rooms, getAgents: () => crew.sprites, openDiff: openRoomDiff, invalidate,
+});
+
 const taskBoard = document.getElementById('task-board');
 const taskToggle = document.getElementById('toggle-tasks');
 const taskStatus = document.getElementById('task-status');
@@ -147,6 +152,7 @@ async function refreshTasks() {
         item.append(mergeEl('strong', null, labels[task.review.status]));
         if (task.review.text) item.append(mergeEl('p', 'task-review-text', task.review.text));
       }
+      if (crew.rooms.get(task.roomId)?.mainRoot) item.append(mergeButton('Cartão de entrega', '', () => workflows.openDelivery(task)));
       if (status === 'attention') item.append(taskAction(task.id, 'retry', 'Recolocar na fila'));
       if (status !== 'working' && task.review?.status !== 'running') item.append(taskAction(task.id, 'remove', 'Remover'));
       section.append(item);
@@ -777,7 +783,37 @@ function drawBubble(s, sx, sy, selected) {
   ctx.globalAlpha = 1;
 }
 
+function drawDependencyLinks() {
+  ctx.save();
+  ctx.lineWidth = 2;
+  for (const link of workflows.links()) {
+    const consumer = world.byId.get(link.consumer);
+    const provider = world.byId.get(link.provider);
+    if (!consumer || !provider) continue;
+    const [x, y] = toScreen((consumer.ox + RW / 2) * T, (consumer.oy + RH) * T);
+    const [endX, endY] = toScreen((provider.ox + RW / 2) * T, (provider.oy + RH) * T);
+    const bend = Math.min(45, Math.hypot(endX - x, endY - y) / 3);
+    const midX = (x + endX) / 2 + (Math.abs(endX - x) < 20 ? bend : 0);
+    const midY = (y + endY) / 2 + bend;
+    ctx.strokeStyle = link.status === 'ready' ? color('accent') : color('accent-2');
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(midX, midY, endX, endY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const angle = Math.atan2(endY - midY, endX - midX);
+    ctx.beginPath();
+    ctx.moveTo(endX - 8 * Math.cos(angle - 0.5), endY - 8 * Math.sin(angle - 0.5));
+    ctx.lineTo(endX, endY);
+    ctx.lineTo(endX - 8 * Math.cos(angle + 0.5), endY - 8 * Math.sin(angle + 0.5));
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawOverlay(t) {
+  drawDependencyLinks();
   // placas das salas
   for (const room of world.rooms) {
     const [sx, sy] = toScreen((room.ox + RW / 2) * T, room.oy * T);
@@ -1074,6 +1110,8 @@ function connect() {
       case 'snapshot':
         config = ev.config || config;
         taskToggle.hidden = !config.canRun;
+        workflows.enable(config.canRun);
+        workflows.setDependencies(ev.dependencies || []);
         connEl.textContent = config.demo ? 'demonstração ao vivo' : 'ao vivo';
         document.getElementById('window').textContent = `sessões das últimas ${config.hours}h`;
         crew.reset(ev);
@@ -1082,6 +1120,7 @@ function connect() {
         for (const a of ev.agents) lastStatus.set(a.id, a.status);
         break;
       case 'usage': renderUsage(ev.usage); break;
+      case 'dependencies': workflows.setDependencies(ev.items); break;
       case 'collaboration-pending':
         if (taskBoard.open) refreshTasks();
         else toast('Um agente enviou um pedido para aprovação em Tarefas.');

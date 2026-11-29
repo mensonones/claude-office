@@ -100,6 +100,13 @@ Os agentes do mapa recebem as ferramentas MCP `listar_colegas`, `enviar_mensagem
 - **Juntar** mostra uma prévia dos commits e arquivos antes de integrar a worktree à branch aberta na pasta principal do repositório. A operação exige pastas limpas e recua em caso de conflito. A janela mostra os arquivos em conflito.
 - **Remover**, na seção **Salas**, remove uma worktree limpa e sem agente conectado. A branch fica disponível no Git.
 
+## Integração e entrega
+
+- **Ensaiar** combina duas salas do mesmo repositório, na ordem escolhida, sobre o commit atual da pasta principal. O painel mostra os commits usados, conflitos e alterações locais que ficaram de fora. Se um commit mudar, o resultado fica desatualizado. A simulação preserva a branch, o índice e os arquivos das salas.
+- **Rodar npm test** no ensaio verifica o resultado combinado numa worktree temporária. O comando usa os scripts do repositório, exige confirmação e tem limite de 60 segundos. A verificação não instala dependências automaticamente. Em caso de falha, você pode encaminhar o resultado a um agente de uma das salas.
+- **Cartão de entrega**, no quadro de tarefas, reúne a descrição, o diff atual, o resultado do teste e o parecer de revisão. O teste fica associado ao commit verificado e a revisão ganha essa associação quando a sala estava limpa na captura do diff. Novos commits ou alterações locais deixam o registro anterior desatualizado.
+- **Dependências** liga a sala que espera à sala que precisa entregar. O mapa mostra essas ligações quando as duas estão visíveis. A fila da sala que espera fica suspensa até você liberar a dependência. Registre a entrega, encaminhe o contexto a um agente disponível se quiser e libere a fila quando estiver pronto. As dependências ficam em `data/dependencies.json`.
+
 ## Configuração
 
 Passe as opções ao Node via npm:

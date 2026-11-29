@@ -2,11 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { roomDiff } from './git.js';
+import { version } from './integration.js';
 
 export class Tasks {
-  constructor(office, runner, dataDir) {
+  constructor(office, runner, dataDir, dependencies) {
     this.office = office;
     this.runner = runner;
+    this.dependencies = dependencies;
     this.file = path.join(dataDir, 'tasks.json');
     this.items = fs.existsSync(this.file) ? JSON.parse(fs.readFileSync(this.file, 'utf8')) : [];
     for (const task of this.items) {
@@ -50,14 +52,18 @@ export class Tasks {
   }
 
   async review(task) {
+    let reviewedCommit;
     const finish = (status, text) => {
-      task.review = { status, text };
+      task.review = { status, text, commit: reviewedCommit };
       this.save();
     };
     try {
       const room = this.office.rooms.get(task.roomId);
       if (!room?.mainRoot) return finish('skipped', 'A sala não tem um repositório Git disponível.');
+      const before = await version(room.path);
       const [local, commits] = await Promise.all([roomDiff(room, 'local'), roomDiff(room, 'commits')]);
+      const after = await version(room.path);
+      if (!before.dirty && !after.dirty && before.head === after.head) reviewedCommit = before.head;
       const patches = [...local.patches, ...(commits.patches || [])].filter((patch) => patch.text);
       const diff = patches.map((patch) => `### ${patch.label}\n${patch.text}`).join('\n');
       const files = local.untracked.join('\n');
@@ -79,6 +85,7 @@ export class Tasks {
 
   dispatch() {
     for (const run of this.runner.runs.values()) {
+      if (this.dependencies?.blocked(run.roomId)) continue;
       if (run.review || run.busy || run.closing || !run.child.stdin.writable) continue;
       if (this.items.some((item) => item.roomId === run.roomId && (item.status === 'working' || item.review?.status === 'running'))) continue;
       const task = this.items.find((item) => item.status === 'queued' && item.roomId === run.roomId);

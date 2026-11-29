@@ -228,3 +228,9 @@ body.no-panel #toasts { right: var(--space-md); }
 #replay-speed { width: auto; }
 #replay-cursor { flex: 1 1 12rem; accent-color: var(--color-accent); }
 #replay-agents { max-height: 15vh; overflow: auto; padding-inline-start: var(--space-lg); overflow-wrap: anywhere; }
+
+.workflow-dialog { width: min(640px, 92vw); max-height: 88vh; padding: var(--space-md); border: var(--rule-bar) solid var(--color-ink-rule); background: var(--color-paper); color: var(--color-ink); }
+.workflow-dialog::backdrop { background: var(--color-backdrop); }
+.workflow-form, .workflow-content { display: grid; gap: var(--space-xs); margin-block: var(--space-sm); overflow-wrap: anywhere; }
+.workflow-form button { justify-self: start; }
+.workflow-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); justify-content: space-between; }

@@ -21,6 +21,8 @@
     <span id="conn" class="conn">conectando…</span>
     <span id="office-light" class="window" aria-label="Período do dia"></span>
     <div class="tools" role="group" aria-label="Visualização do mapa">
+      <button id="integration-open" type="button" class="btn" hidden>Ensaiar</button>
+      <button id="dependencies-open" type="button" class="btn" hidden>Dependências</button>
       <button id="toggle-tasks" type="button" class="btn" hidden>Tarefas</button>
       <button id="office-sound" type="button" class="btn" aria-haspopup="dialog">Rádio</button>
       <button id="replay-open" type="button" class="btn">Linha do tempo</button>
@@ -189,6 +191,45 @@
       <button type="button" id="radio-play" class="btn primary">Tocar</button>
       <button class="btn">Fechar</button>
     </form>
+  </dialog>
+
+  <dialog id="office-integration" class="workflow-dialog" aria-labelledby="integration-title">
+    <h2 id="integration-title">Ensaiar integração</h2>
+    <form id="integration-form" class="workflow-form">
+      <label for="integration-first">Primeira sala</label><select id="integration-first" required></select>
+      <label for="integration-second">Segunda sala</label><select id="integration-second" required></select>
+      <p class="muted">Os commits entram nessa ordem sobre o HEAD da pasta principal. Alterações locais ficam de fora.</p>
+      <label class="follow"><input id="integration-test" type="checkbox"> Rodar npm test no resultado temporário</label>
+      <button class="btn primary" type="submit">Ensaiar</button>
+    </form>
+    <p id="integration-status" role="status" class="dialog-room"></p>
+    <div id="integration-content" class="workflow-content"></div>
+    <form method="dialog" class="dialog-actions"><button class="btn">Fechar</button></form>
+  </dialog>
+
+  <dialog id="office-delivery" class="workflow-dialog" aria-labelledby="delivery-title">
+    <h2 id="delivery-title">Cartão de entrega</h2>
+    <p id="delivery-status" role="status" class="dialog-room"></p>
+    <div id="delivery-content" class="workflow-content"></div>
+    <div class="diff-controls">
+      <button id="delivery-test" class="btn primary" type="button">Rodar npm test</button>
+      <button id="delivery-diff" class="btn" type="button">Ver diff atual</button>
+    </div>
+    <form method="dialog" class="dialog-actions"><button class="btn">Fechar</button></form>
+  </dialog>
+
+  <dialog id="office-dependencies" class="workflow-dialog" aria-labelledby="dependencies-title">
+    <h2 id="dependencies-title">Dependências entre salas</h2>
+    <form id="dependencies-form" class="workflow-form">
+      <label for="dependency-consumer">Sala que está esperando</label><select id="dependency-consumer" required></select>
+      <label for="dependency-provider">Sala que deve entregar</label><select id="dependency-provider" required></select>
+      <label for="dependency-text">O que precisa ser entregue?</label>
+      <textarea id="dependency-text" maxlength="1000" required></textarea>
+      <button class="btn primary" type="submit">Registrar dependência</button>
+    </form>
+    <p id="dependencies-status" role="status" class="dialog-room"></p>
+    <div id="dependencies-content" class="workflow-content"></div>
+    <form method="dialog" class="dialog-actions"><button class="btn">Fechar</button></form>
   </dialog>
 
   <div id="toasts" aria-live="polite"></div>

@@ -56,3 +56,8 @@ A Fase 4 está concluída. O escritório tem encaminhamento entre agentes, ferra
 - [x] Mais variedade de personagens e salas com tema por repositório
 - [x] Luz conforme o horário local e som ambiente opcional
 - [x] Linha do tempo da aba com reprodução acelerada de até oito horas
+
+## Fase 6: integração entre salas
+- [x] Ensaio de duas worktrees sobre a base local, com conflitos, teste opcional e aviso quando os commits mudam
+- [x] Cartão por tarefa com diff, parecer e evidência de teste vinculada ao commit
+- [x] Dependências visíveis entre salas, fila suspensa até liberação e encaminhamento de contexto

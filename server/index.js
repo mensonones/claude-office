@@ -25,6 +25,8 @@ import { Runner, MODES } from './runner.js';
 import { GitStatus } from './gitstatus.js';
 import { Collaboration } from './collaboration.js';
 import { Tasks } from './tasks.js';
+import { Dependencies } from './dependencies.js';
+import { resolvedRooms, simulate, verifyCommit, version } from './integration.js';
 import { openFolder } from './open.js';
 import { roomDiff } from './git.js';
 
@@ -57,6 +59,14 @@ let watcher = null;
 let runner = null;
 let tasks = null;
 let collaboration = null;
+let dependencies = null;
+let checkRunning = false;
+
+async function runOfficeCheck(fn) {
+  if (checkRunning) throw new Error('Já existe uma verificação em andamento.');
+  checkRunning = true;
+  try { return await fn(); } finally { checkRunning = false; }
+}
 if (DEMO) startDemo(office);
 else {
   // O runner vem antes do watcher para que agentes criados pelo mapa já nasçam controláveis.
@@ -68,7 +78,8 @@ else {
   watcher = new TranscriptWatcher(office, {
     projectsDir: PROJECTS, windowMs: HOURS * 3600_000, pinnedFile: path.join(DATA, 'rooms.json'),
   });
-  tasks = new Tasks(office, runner, DATA);
+  dependencies = new Dependencies(office, DATA);
+  tasks = new Tasks(office, runner, DATA, dependencies);
   runner.watcher = watcher;
   watcher.start();
   new GitStatus(office);
@@ -157,6 +168,61 @@ async function api(req, res, url) {
       await collaboration.resolve(body.id, body.decision);
       return json(res, 200, { ok: true });
     }
+    if (url.pathname === '/api/dependencies/create') {
+      return json(res, 201, { dependency: dependencies.create(body) });
+    }
+    if (url.pathname === '/api/dependencies/update') {
+      return json(res, 200, { dependency: dependencies.update(body) });
+    }
+    if (url.pathname === '/api/dependencies/send') {
+      const item = dependencies.items.find((entry) => entry.id === body.id && entry.status === 'ready');
+      const agent = office.agents.get(body.agentId);
+      const live = agent && runner.runs.get(agent.id);
+      if (!item || agent?.roomId !== item.consumer || agent.kind === 'sub' ||
+          !runner.controlOf(agent.id) || live?.busy || live?.closing ||
+          ['working', 'thinking', 'waiting'].includes(agent.status)) {
+        throw new Error('Escolha um agente disponível na sala que esperava a entrega.');
+      }
+      const provider = office.rooms.get(item.provider)?.label || 'outra sala';
+      await runner.message(agent.id, `Entrega de ${provider}\nDependência: ${item.text}\n\n${item.context}`);
+      return json(res, 200, { ok: true });
+    }
+    if (url.pathname === '/api/integration') {
+      const ids = body.roomIds;
+      if (!Array.isArray(ids) || ids.length !== 2 || ids.some((id) => typeof id !== 'string')) {
+        throw new Error('Escolha duas salas Git.');
+      }
+      if (body.inspect === true) {
+        const rooms = await resolvedRooms(office, ids);
+        return json(res, 200, { rooms, base: await version(rooms[0].mainRoot) });
+      }
+      const rehearsal = await runOfficeCheck(async () => {
+        const result = await simulate(office, ids);
+        if (result.combined && body.test === true) {
+          result.check = await verifyCommit(result.rooms[0].mainRoot, result.combined);
+        }
+        return result;
+      });
+      return json(res, 200, { rehearsal });
+    }
+    if (url.pathname === '/api/tasks/delivery') {
+      const task = tasks.items.find((item) => item.id === body.id);
+      const room = task && office.rooms.get(task.roomId);
+      if (!task || !room?.mainRoot) throw new Error('A tarefa não tem uma sala Git disponível.');
+      if (body.test === true) {
+        await runOfficeCheck(async () => {
+          if (task.status !== 'done' || task.review?.status === 'running') throw new Error('Aguarde a conclusão da tarefa e da revisão.');
+          const before = await version(room.path);
+          if (before.dirty) throw new Error('Faça commit das alterações locais para testar uma versão identificável.');
+          const check = await verifyCommit(room.mainRoot, before.head);
+          if (tasks.items.includes(task)) {
+            task.verification = { ...check, at: Date.now() };
+            tasks.save();
+          }
+        });
+      }
+      return json(res, 200, { task, version: await version(room.path) });
+    }
     if (url.pathname === '/api/tasks/list') return json(res, 200, { tasks: tasks.items });
     if (url.pathname === '/api/tasks') return json(res, 201, { task: tasks.create(body) });
     if (url.pathname === '/api/tasks/update') {
@@ -230,7 +296,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
     res.write('retry: 2000\n\n');
     const config = { hours: HOURS, demo: DEMO, canRun: !!runner, modes: MODES };
-    res.write(`data: ${JSON.stringify({ t: 'snapshot', config, usage: office.usage || null, ...office.snapshot() })}\n\n`);
+    res.write(`data: ${JSON.stringify({ t: 'snapshot', config, usage: office.usage || null, dependencies: dependencies?.items || [], ...office.snapshot() })}\n\n`);
     clients.add(res);
     req.on('close', () => clients.delete(res));
     return;
