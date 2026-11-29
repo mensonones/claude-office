@@ -16,12 +16,20 @@ const rnd = (seed) => () => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
-const WOODS = [['#c49a6c', '#b2885b'], ['#d2b28a', '#c19f77'], ['#b88a62', '#a77a53']];
-const CARPETS = [['#9fb4cc', '#93a8c0'], ['#a9c59f', '#9cb992'], ['#c9a9c6', '#bd9cba'], ['#d6c191', '#c9b384'], ['#9fc7c2', '#92bbb6'], ['#cfa39a', '#c2968d']];
+const ROOM_THEMES = [
+  { wood: ['#c49a6c', '#b2885b'], carpet: ['#d6c191', '#c9b384'], wall: ['#625849', '#83725a', '#443d36'] },
+  { wood: ['#bdab99', '#a99685'], carpet: ['#9fb4cc', '#93a8c0'], wall: ['#49586d', '#677d96', '#354358'] },
+  { wood: ['#b2b49a', '#9da387'], carpet: ['#a9c59f', '#9cb992'], wall: ['#4f6256', '#718776', '#38493f'] },
+  { wood: ['#bc9ba0', '#a9878d'], carpet: ['#c9a9c6', '#bd9cba'], wall: ['#635368', '#826d89', '#483d50'] },
+  { wood: ['#adc0b6', '#99aea4'], carpet: ['#9fc7c2', '#92bbb6'], wall: ['#415e61', '#648386', '#30484b'] },
+  { wood: ['#c39783', '#af836f'], carpet: ['#cfa39a', '#c2968d'], wall: ['#6d5049', '#8a6b60', '#503b36'] },
+];
 
 function themeFor(room) {
-  if (!room.isWorktree) return { kind: 'wood', c: WOODS[hash(room.repo || room.id) % WOODS.length] };
-  return { kind: 'carpet', c: CARPETS[hash(room.label || room.id) % CARPETS.length] };
+  const repo = room.mainRoot || room.repo || room.id;
+  const theme = ROOM_THEMES[hash(repo) % ROOM_THEMES.length];
+  const kind = room.isWorktree ? 'carpet' : 'wood';
+  return { kind, c: theme[kind], wall: theme.wall };
 }
 
 // ---------- camada estática (pré-renderizada) ----------
@@ -70,22 +78,23 @@ function drawRoom(g, room) {
   for (let y = 1; y < RH - 1; y++) for (let x = 1; x < RW - 1; x++) floorTile(g, X + x * T, Y + y * T, th, x, y);
   for (const dx of DOOR_X) floorTile(g, X + dx * T, Y + (RH - 1) * T, th, dx, RH - 1);
 
+  const [wall, trim, shadow] = th.wall;
   // paredes
   for (let x = 0; x < RW; x++) {
-    R(g, X + x * T, Y, T, T, '#565b6b');
-    R(g, X + x * T, Y, T, 3, '#6d7386');
-    R(g, X + x * T, Y + T - 3, T, 3, '#3c404c');
+    R(g, X + x * T, Y, T, T, wall);
+    R(g, X + x * T, Y, T, 3, trim);
+    R(g, X + x * T, Y + T - 3, T, 3, shadow);
   }
   for (let y = 1; y < RH; y++) {
-    R(g, X, Y + y * T, T, T, '#3c404c');
-    R(g, X + T - 2, Y + y * T, 2, T, '#6d7386');
-    R(g, X + (RW - 1) * T, Y + y * T, T, T, '#3c404c');
-    R(g, X + (RW - 1) * T, Y + y * T, 2, T, '#6d7386');
+    R(g, X, Y + y * T, T, T, shadow);
+    R(g, X + T - 2, Y + y * T, 2, T, trim);
+    R(g, X + (RW - 1) * T, Y + y * T, T, T, shadow);
+    R(g, X + (RW - 1) * T, Y + y * T, 2, T, trim);
   }
   for (let x = 1; x < RW - 1; x++) {
     if (DOOR_X.includes(x)) continue;
-    R(g, X + x * T, Y + (RH - 1) * T, T, T, '#3c404c');
-    R(g, X + x * T, Y + (RH - 1) * T, T, 2, '#6d7386');
+    R(g, X + x * T, Y + (RH - 1) * T, T, T, shadow);
+    R(g, X + x * T, Y + (RH - 1) * T, T, 2, trim);
   }
   // tapete da porta
   R(g, X + DOOR_X[0] * T + 2, Y + (RH - 1) * T + 4, 2 * T - 4, T - 8, '#7a5c3e');
@@ -303,6 +312,8 @@ export function lookFor(id) {
   const person = (h >>> 3) % PEOPLE;
   return {
     person,
+    accessory: (h >>> 16) % 4,
+    accent: SHIRTS[(h >>> 20) % SHIRTS.length],
     shirt: sprites.ready ? PERSON_COLORS[person] : SHIRTS[h % SHIRTS.length],
     hair: HAIRS[(h >>> 5) % HAIRS.length],
     skin: SKINS[(h >>> 9) % SKINS.length],
@@ -348,7 +359,17 @@ export function drawCharacter(g, s, t) {
     const frame = walking ? 1 + (Math.floor(t * 8) % 2) : 0;
     const typing = sit && s.stationType === 'desk' && s.busy ? Math.floor(t * 6) % 2 : 0;
     const top = by - 15 + (sit ? -3 : 0) - typing;
-    drawPerson(g, s.look.person, dir, frame, cx - 8, top);
+    drawPerson(g, L.person, dir, frame, cx - 8, top);
+    if (L.accessory === 1) {
+      R(g, cx - 3, top + 1, 6, 2, L.accent);
+      R(g, cx + (dir === 'left' ? -4 : 1), top + 3, 3, 1, L.accent);
+    } else if (L.accessory === 2) {
+      R(g, cx - 4, top + 3, 2, 3, L.accent);
+      R(g, cx + 2, top + 3, 2, 3, L.accent);
+    } else if (L.accessory === 3) {
+      R(g, cx - 3, top + 8, 6, 1, L.accent);
+      R(g, cx + (dir === 'left' ? -3 : 2), top + 9, 1, 2, L.accent);
+    }
     if (s.kind === 'sub') {
       R(g, cx, top - 3, 1, 3, '#5c6370');
       R(g, cx - 1, top - 5, 3, 2, s.parentColor || '#ffd166');
