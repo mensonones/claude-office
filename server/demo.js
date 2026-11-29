@@ -20,10 +20,10 @@ const SUBS = [['Explore', 'Mapear testes do carrinho'], ['web-fetch', 'Ler docs 
 
 export function startDemo(office) {
   const base = 'C:/demo';
-  const loja = office.upsertRoom(`${base}/loja`, { repo: 'loja', label: 'loja', branch: 'main', isWorktree: false, mainRoot: 'demo-loja' });
-  const pix = office.upsertRoom(`${base}/loja/.claude/worktrees/checkout-pix`, { repo: 'loja', label: 'checkout-pix', branch: 'feat/checkout-pix', isWorktree: true, mainRoot: 'demo-loja' });
-  const fix = office.upsertRoom(`${base}/loja/.claude/worktrees/fix-carrinho`, { repo: 'loja', label: 'fix-carrinho', branch: 'fix/carrinho', isWorktree: true, mainRoot: 'demo-loja' });
-  const blog = office.upsertRoom(`${base}/blog`, { repo: 'blog', label: 'blog', branch: 'main', isWorktree: false, mainRoot: 'demo-blog' });
+  const loja = office.upsertRoom(`${base}/loja`, { repo: 'loja', label: 'loja', branch: 'main', isWorktree: false, mainRoot: 'demo-loja', stack: ['nextdotjs', 'react', 'typescript', 'tailwindcss'] });
+  const pix = office.upsertRoom(`${base}/loja/.claude/worktrees/checkout-pix`, { repo: 'loja', label: 'checkout-pix', branch: 'feat/checkout-pix', isWorktree: true, mainRoot: 'demo-loja', stack: ['nextdotjs', 'react', 'typescript', 'tailwindcss'] });
+  const fix = office.upsertRoom(`${base}/loja/.claude/worktrees/fix-carrinho`, { repo: 'loja', label: 'fix-carrinho', branch: 'fix/carrinho', isWorktree: true, mainRoot: 'demo-loja', stack: ['nextdotjs', 'react', 'typescript', 'tailwindcss'] });
+  const blog = office.upsertRoom(`${base}/blog`, { repo: 'blog', label: 'blog', branch: 'main', isWorktree: false, mainRoot: 'demo-blog', stack: ['vuedotjs', 'vite', 'typescript', 'docker'] });
   const rooms = [loja, pix, fix, blog];
 
   const mains = [

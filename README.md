@@ -95,6 +95,10 @@ Os agentes do mapa recebem as ferramentas MCP `listar_colegas`, `enviar_mensagem
 
 **Ver diff** abre os arquivos alterados para leitura. **Alterações locais** separa o que está preparado para commit do que ainda está fora dele. Arquivos novos aparecem pelo nome. **Commits** compara a worktree com a branch da pasta principal, ou a pasta principal com seu upstream. Abra o arquivo na lista para ver as linhas adicionadas e removidas.
 
+### Stack de cada sala
+
+O servidor olha os arquivos de projeto na raiz de cada sala (`package.json`, `Cargo.toml`, `go.mod`, `pyproject.toml`, `Gemfile`, `pom.xml`, `composer.json`, `pubspec.yaml`, `Dockerfile` e outros) e mostra até quatro tecnologias, os frameworks antes da linguagem. Os logos aparecem ao lado do nome da sala na placa do mapa e no painel, e a tecnologia principal vira um pôster na parede da sala, na cor da marca. A detecção roda quando a sala aparece e a cada 2 minutos.
+
 ### Trabalhar com worktrees
 
 - **Nova sala** cria uma branch e uma worktree a partir da sala de origem. A pasta fica ao lado do repositório, em um diretório como `loja-worktrees/feat-pagamento`. Preencha a tarefa se quiser iniciar um agente na sala nova.
@@ -196,3 +200,5 @@ A arte vem de dois pacotes da Kenney, ambos licenciados em CC0. As licenças aco
 - [Roguelike Indoors](https://kenney.nl/assets/roguelike-indoors): mesas, cadeiras, mesa de reunião, plantas, quadros, o sofá e o tapete.
 
 Continua desenhado em Canvas o que não existe em pacote CC0 nesse estilo: monitores, teclado, rack de servidores, quadro branco, estante de livros, radinho, papéis, caneca e o envelope. Também são desenhados os pisos e as paredes das salas, que carregam a paleta de cada repositório. A mesma arte em Canvas serve de reserva se as imagens não carregarem.
+
+Os logos da stack são do [Simple Icons](https://simpleicons.org) 16.39.0, licenciados em CC0, em [`public/assets/stack/`](public/assets/stack/), com a licença e o aviso do projeto. As marcas continuam pertencendo aos seus donos: veja o [`DISCLAIMER.md`](public/assets/stack/DISCLAIMER.md).

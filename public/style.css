@@ -129,6 +129,11 @@ body.no-legend .legend { display: none; }
 .room-icon { width: 1.5ch; color: var(--color-muted); font-weight: 800; }
 .room-titles { flex: 1; min-width: 0; }
 .room-name { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-name-row { display: flex; align-items: center; gap: var(--space-xs); min-width: 0; }
+.room-name-row .room-name { min-width: 0; }
+/* logos da stack (Simple Icons) pintados com a cor do texto, via máscara */
+.room-stack { display: inline-flex; flex-shrink: 0; gap: var(--space-2xs); color: var(--color-ink-2); }
+.stack-icon { width: 14px; height: 14px; background: currentColor; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
 .room-sub { color: var(--color-muted); font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .count { font: 800 var(--text-lg)/1 var(--font-display); }
 .git-dirty { color: var(--color-accent-2); }

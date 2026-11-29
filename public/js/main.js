@@ -8,6 +8,7 @@ import { setupReplay } from './replay.js';
 import { setupAttention } from './attention.js';
 import { setupWorkflows } from './workflows.js';
 import { setupRadio, radioState } from './radio.js';
+import { stackImage, onStackImage } from './stack.js';
 import { lightAt, setupAmbience } from './ambience.js';
 
 const canvas = document.getElementById('view');
@@ -20,6 +21,17 @@ const world = new World();
 let staticLayer = buildStatic(world);
 let dirty = true; // algo mudou e precisa ser desenhado já
 const invalidate = () => { dirty = true; };
+
+// Logos da stack: placa da sala (cor da tinta) e pôster na parede (cor da marca, na planta).
+const PLAQUE_ICON = 12;
+const PLAQUE_ICON_GAP = 6;
+const PLAQUE_ICON_COLOR = '#e9ecf2';
+let staticTimer = null;
+const rebuildStaticSoon = () => {
+  clearTimeout(staticTimer);
+  staticTimer = setTimeout(() => { staticLayer = buildStatic(world); invalidate(); }, 150);
+};
+onStackImage(rebuildStaticSoon);
 const cam = { x: 0, y: 0, z: 2 };
 let userMoved = false;
 let config = { hours: 3, demo: false };
@@ -843,8 +855,12 @@ function drawOverlay(t) {
     const g = gitSummary(room.git);
     const gitText = g ? g.short : '';
     const sep = sub && gitText ? '  ' : '';
+    // logos da stack ao lado do nome da sala
+    const icons = (room.stack || []).map((slug) => stackImage(slug, PLAQUE_ICON_COLOR)).filter(Boolean);
+    const iconsW = icons.length ? PLAQUE_ICON_GAP + icons.length * PLAQUE_ICON + (icons.length - 1) * 4 : 0;
     ctx.font = font(13, 800);
-    const w1 = ctx.measureText(title).width;
+    const wTitle = ctx.measureText(title).width;
+    const w1 = wTitle + iconsW;
     ctx.font = font(11);
     const wSub = sub ? ctx.measureText(sub + sep).width : 0;
     const wGit = gitText ? ctx.measureText(gitText).width : 0;
@@ -855,12 +871,15 @@ function drawOverlay(t) {
     ctx.fillStyle = color('paper-2');
     roundRect(x, y, w, h, 6);
     ctx.fill();
-    ctx.textAlign = 'center';
+    ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     ctx.fillStyle = color('ink');
     ctx.font = font(13, 800);
-    ctx.fillText(title, sx, y + 4);
-    ctx.textAlign = 'left';
+    const tx = sx - w1 / 2;
+    ctx.fillText(title, tx, y + 4);
+    icons.forEach((img, i) => {
+      ctx.drawImage(img, tx + wTitle + PLAQUE_ICON_GAP + i * (PLAQUE_ICON + 4), y + 4, PLAQUE_ICON, PLAQUE_ICON);
+    });
     if (sub || gitText) {
       ctx.font = font(11);
       const x0 = sx - w2 / 2;
@@ -1159,7 +1178,13 @@ function connect() {
         if (from && to && !from.offstage && !to.offstage && !reduceMotion.matches) crew.envelope(from, to);
         break;
       }
-      case 'room': crew.room(ev.room); break;
+      case 'room': {
+        // a stack muda o pôster da parede, que mora na planta pré-desenhada
+        const before = JSON.stringify(crew.rooms.get(ev.room.id)?.stack || []);
+        crew.room(ev.room);
+        if (JSON.stringify(ev.room.stack || []) !== before) rebuildStaticSoon();
+        break;
+      }
       case 'room-remove': crew.roomRemove(ev.id); break;
       case 'agent':
         crew.agent(ev.agent, ev.log);

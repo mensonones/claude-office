@@ -1,6 +1,7 @@
 // Pixel art desenhada em código (sem imagens externas).
 import { T, RW, RH, DOOR_X, STATIONS } from './world.js';
 import { sprites, tile, drawPerson, PEOPLE } from './sprites.js';
+import { stackImage, stackInfo, isLight } from './stack.js';
 
 const R = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
 
@@ -127,8 +128,12 @@ function drawRoom(g, room) {
       const [tx, ty] = dir === 'right' ? [2, 2] : dir === 'left' ? [3, 2] : [1, 2];
       tile(g, 'indoor', tx, ty, X + sx * T, Y + sy * T);
     }
-    // quadro na parede, entre o quadro branco e a janela
-    tile(g, 'indoor', [19, 20, 21][hash(room.id) % 3], 12, X + 9 * T + 2, Y + 2, { w: 12, h: 12 });
+    // quadro na parede, entre o quadro branco e a janela (vira pôster da stack quando há uma)
+    if (!drawStackPoster(g, room, X + 9 * T + 2, Y + 2)) {
+      tile(g, 'indoor', [19, 20, 21][hash(room.id) % 3], 12, X + 9 * T + 2, Y + 2, { w: 12, h: 12 });
+    }
+  } else {
+    drawStackPoster(g, room, X + 9 * T + 2, Y + 2);
   }
   drawRug(g, X + 2 * T, Y + 7 * T, room);
   drawCouchSeat(g, X + T, Y + 7 * T, room);
@@ -136,6 +141,21 @@ function drawRoom(g, room) {
   drawPlant(g, X + T, Y + 5 * T);
   drawPlant(g, X + 16 * T, Y + 10 * T);
   drawPlant(g, X + T, Y + 10 * T);
+}
+
+// Pôster 12×12 com o logo da tecnologia principal da sala, na cor da marca.
+// Devolve false enquanto o logo não carregou (fica o quadro comum até lá).
+function drawStackPoster(g, room, x, y) {
+  const slug = room.stack?.[0];
+  if (!slug) return false;
+  const { hex } = stackInfo(slug);
+  const img = stackImage(slug, hex);
+  if (!img) return false;
+  const dark = isLight(hex);
+  R(g, x, y, 12, 12, '#6b4226');                       // moldura
+  R(g, x + 1, y + 1, 10, 10, dark ? '#1d2230' : '#f4f1e8'); // fundo
+  g.drawImage(img, x + 2, y + 2, 8, 8);
+  return true;
 }
 
 function drawShelf(g, x, y, r) {

@@ -1,5 +1,6 @@
 // Painel lateral: lista de salas e agentes, e o histórico do agente selecionado.
 import { shortTool } from './crew.js';
+import { stackInfo } from './stack.js';
 
 export const STATUS = {
   working: { label: 'trabalhando', color: '#4ade80' },
@@ -241,7 +242,22 @@ export class Panel {
       head.addEventListener('click', () => this.onFocusRoom(room.id));
       head.append(el('span', 'room-icon', room.isWorktree ? '⎇' : '■'));
       const titles = el('div', 'room-titles');
-      titles.append(el('div', 'room-name', room.isWorktree ? `${room.repo} / ${room.label}` : room.label));
+      const nameRow = el('div', 'room-name-row');
+      nameRow.append(el('span', 'room-name', room.isWorktree ? `${room.repo} / ${room.label}` : room.label));
+      if (room.stack?.length) {
+        const stack = el('span', 'room-stack');
+        const names = room.stack.map((slug) => stackInfo(slug).title);
+        stack.setAttribute('role', 'img');
+        stack.setAttribute('aria-label', `Stack: ${names.join(', ')}`);
+        stack.title = names.join(', ');
+        for (const slug of room.stack) {
+          const icon = el('span', 'stack-icon');
+          icon.style.setProperty('--icon', `url("${stackInfo(slug).url}")`);
+          stack.append(icon);
+        }
+        nameRow.append(stack);
+      }
+      titles.append(nameRow);
       const sub = el('div', 'room-sub');
       sub.append(document.createTextNode(room.branch ? room.branch : room.path));
       const g = gitSummary(room.git);

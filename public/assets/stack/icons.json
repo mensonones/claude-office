@@ -1,0 +1,149 @@
+{
+ "source": "simple-icons@16.39.0 (CC0-1.0)",
+ "icons": {
+  "dotnet": {
+   "title": ".NET",
+   "hex": "#512BD4"
+  },
+  "angular": {
+   "title": "Angular",
+   "hex": "#0F0F11"
+  },
+  "bun": {
+   "title": "Bun",
+   "hex": "#000000"
+  },
+  "cplusplus": {
+   "title": "C++",
+   "hex": "#00599C"
+  },
+  "dart": {
+   "title": "Dart",
+   "hex": "#0175C2"
+  },
+  "deno": {
+   "title": "Deno",
+   "hex": "#000000"
+  },
+  "django": {
+   "title": "Django",
+   "hex": "#092E20"
+  },
+  "docker": {
+   "title": "Docker",
+   "hex": "#6172FF"
+  },
+  "electron": {
+   "title": "Electron",
+   "hex": "#47848F"
+  },
+  "elixir": {
+   "title": "Elixir",
+   "hex": "#8847B9"
+  },
+  "express": {
+   "title": "Express",
+   "hex": "#0A0A0A"
+  },
+  "fastapi": {
+   "title": "FastAPI",
+   "hex": "#009688"
+  },
+  "flask": {
+   "title": "Flask",
+   "hex": "#3BABC3"
+  },
+  "flutter": {
+   "title": "Flutter",
+   "hex": "#02569B"
+  },
+  "go": {
+   "title": "Go",
+   "hex": "#00ADD8"
+  },
+  "javascript": {
+   "title": "JavaScript",
+   "hex": "#F7DF1E"
+  },
+  "kotlin": {
+   "title": "Kotlin",
+   "hex": "#7F52FF"
+  },
+  "laravel": {
+   "title": "Laravel",
+   "hex": "#FF2D20"
+  },
+  "nestjs": {
+   "title": "NestJS",
+   "hex": "#E0234E"
+  },
+  "nextdotjs": {
+   "title": "Next.js",
+   "hex": "#000000"
+  },
+  "nodedotjs": {
+   "title": "Node.js",
+   "hex": "#5FA04E"
+  },
+  "openjdk": {
+   "title": "OpenJDK",
+   "hex": "#000000"
+  },
+  "php": {
+   "title": "PHP",
+   "hex": "#777BB4"
+  },
+  "prisma": {
+   "title": "Prisma",
+   "hex": "#2D3748"
+  },
+  "python": {
+   "title": "Python",
+   "hex": "#3776AB"
+  },
+  "react": {
+   "title": "React",
+   "hex": "#61DAFB"
+  },
+  "ruby": {
+   "title": "Ruby",
+   "hex": "#CC342D"
+  },
+  "rubyonrails": {
+   "title": "Ruby on Rails",
+   "hex": "#D30001"
+  },
+  "rust": {
+   "title": "Rust",
+   "hex": "#000000"
+  },
+  "svelte": {
+   "title": "Svelte",
+   "hex": "#FF3E00"
+  },
+  "swift": {
+   "title": "Swift",
+   "hex": "#F05138"
+  },
+  "tailwindcss": {
+   "title": "Tailwind CSS",
+   "hex": "#06B6D4"
+  },
+  "tauri": {
+   "title": "Tauri",
+   "hex": "#24C8D8"
+  },
+  "typescript": {
+   "title": "TypeScript",
+   "hex": "#3178C6"
+  },
+  "vite": {
+   "title": "Vite",
+   "hex": "#9135FF"
+  },
+  "vuedotjs": {
+   "title": "Vue.js",
+   "hex": "#4FC08D"
+  }
+ }
+}

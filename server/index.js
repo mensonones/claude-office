@@ -23,6 +23,7 @@ import { handleHook } from './hooks.js';
 import { startDemo } from './demo.js';
 import { Runner, MODES } from './runner.js';
 import { GitStatus } from './gitstatus.js';
+import { RoomStacks } from './stack.js';
 import { Collaboration } from './collaboration.js';
 import { Tasks } from './tasks.js';
 import { Dependencies } from './dependencies.js';
@@ -83,6 +84,7 @@ else {
   runner.watcher = watcher;
   watcher.start();
   new GitStatus(office);
+  new RoomStacks(office);
 }
 
 setInterval(() => {
