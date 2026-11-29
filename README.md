@@ -36,6 +36,12 @@ O servidor procura sessões recentes em `~/.claude/projects`. Abra ou continue u
 
 A legenda associa as estações às ações. A estante indica leitura, a mesa indica edição, o rack indica comandos e a mesa de reunião indica interação com subagentes. O marcador âmbar sinaliza que um agente está esperando você.
 
+### Ambiente e linha do tempo
+
+Cada repositório recebe uma paleta compartilhada pelas suas salas. O escritório muda de luz conforme o relógio local. Use **Som** e o controle de volume para ativar um ruído ambiente discreto, desligado ao abrir a página.
+
+**Linha do tempo** registra a posição e a atividade dos agentes a cada cinco segundos, por até oito horas enquanto a aba fica aberta. Arraste o cursor para escolher um momento ou reproduza em 30×, 120× ou 300×. A gravação fica em memória e é descartada ao recarregar a página.
+
 ### Iniciar um agente ou continuar uma conversa
 
 Faça login uma vez no CLI com `claude auth login`. Depois, em **Salas**, use **Adicionar pasta como sala** para fixar um projeto. Na sala, clique em **+ agente**, escreva a primeira tarefa e escolha as permissões.

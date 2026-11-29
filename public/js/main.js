@@ -4,6 +4,7 @@ import { Crew } from './crew.js';
 import { Panel, STATUS, gitSummary } from './ui.js';
 import { View } from './view.js';
 import { loadSprites } from './sprites.js';
+import { setupReplay } from './replay.js';
 import { lightAt, setupAmbience } from './ambience.js';
 
 const canvas = document.getElementById('view');
@@ -33,6 +34,8 @@ const crew = new Crew(world, view, {
   },
   onChange: () => { panel?.schedule(); updateStats(); invalidate(); },
 });
+
+const replay = setupReplay(world, crew);
 
 // ---------- ações que falam com o servidor ----------
 
@@ -1073,6 +1076,7 @@ function connect() {
         connEl.textContent = config.demo ? 'demonstração ao vivo' : 'ao vivo';
         document.getElementById('window').textContent = `sessões das últimas ${config.hours}h`;
         crew.reset(ev);
+        replay.capture();
         renderUsage(ev.usage);
         for (const a of ev.agents) lastStatus.set(a.id, a.status);
         break;

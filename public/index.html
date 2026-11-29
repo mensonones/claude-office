@@ -24,6 +24,7 @@
       <button id="toggle-tasks" type="button" class="btn" hidden>Tarefas</button>
       <button id="office-sound" type="button" class="btn toggle" aria-pressed="false" title="Ligar o som ambiente">Som</button>
       <input id="office-volume" type="range" min="0" max="100" aria-label="Volume ambiente">
+      <button id="replay-open" type="button" class="btn">Linha do tempo</button>
       <button id="fit" type="button" class="btn" title="Enquadrar o escritório inteiro (ou dê dois cliques no mapa)">Enquadrar</button>
       <button id="toggle-legend" type="button" class="btn toggle" aria-pressed="true" title="Mostrar ou esconder a legenda">Legenda</button>
       <button id="toggle-panel" type="button" class="btn toggle" aria-pressed="true" title="Mostrar ou esconder o painel lateral">Painel</button>
@@ -157,6 +158,23 @@
       <div id="task-inbox"></div>
     </section>
     <form method="dialog" class="dialog-actions"><button class="btn">Fechar</button></form>
+  </dialog>
+
+  <dialog id="office-replay" aria-labelledby="replay-title">
+    <h2 id="replay-title">Linha do tempo</h2>
+    <p class="muted">Atividade registrada nesta aba nas últimas 8 horas.</p>
+    <canvas id="replay-canvas" aria-label="Mapa do escritório no momento selecionado"></canvas>
+    <div class="replay-controls">
+      <button type="button" class="btn" id="replay-play">Reproduzir</button>
+      <label for="replay-speed">Velocidade</label>
+      <select id="replay-speed">
+        <option value="30">30×</option><option value="120" selected>120×</option><option value="300">300×</option>
+      </select>
+      <input id="replay-cursor" type="range" min="0" max="0" value="0" aria-label="Momento da reprodução">
+    </div>
+    <p class="dialog-room" id="replay-status"></p>
+    <ul id="replay-agents" aria-label="Posições dos agentes"></ul>
+    <form method="dialog" class="dialog-actions"><button class="btn">Voltar ao vivo</button></form>
   </dialog>
 
   <div id="toasts" aria-live="polite"></div>

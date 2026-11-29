@@ -7,7 +7,7 @@ primeiro controle e segurança, depois visibilidade do trabalho, depois agentes 
 
 As Fases 1 a 3 estão concluídas. A Fase 3 inclui resumo Git, diff por arquivo, atalhos para o editor e a pasta, medidor de uso e notificações.
 
-A Fase 4 está concluída. O escritório tem encaminhamento entre agentes, ferramentas MCP, quadro de tarefas por sala e revisão opcional do diff ao terminar uma tarefa. A próxima fase é visual e experiência.
+A Fase 4 está concluída. O escritório tem encaminhamento entre agentes, ferramentas MCP, quadro de tarefas por sala e revisão opcional do diff ao terminar uma tarefa. A Fase 5 também está concluída, com paletas por repositório, luz e som ambiente e uma linha do tempo da aba.
 
 ## Base
 - [x] Mapa 2D em Canvas: uma sala por worktree/pasta, personagens por sessão e subagente
@@ -53,6 +53,6 @@ A Fase 4 está concluída. O escritório tem encaminhamento entre agentes, ferra
 
 ## Fase 5: visual e experiência
 - [x] Redesign Wayfind noturno, com layout responsivo, foco visível e ajustes de enquadramento
-- [ ] Mais variedade de personagens e salas com tema por repositório
-- [ ] Dia e noite pelo relógio, sons discretos
-- [ ] Linha do tempo: rever o dia do escritório acelerado
+- [x] Mais variedade de personagens e salas com tema por repositório
+- [x] Luz conforme o horário local e som ambiente opcional
+- [x] Linha do tempo da aba com reprodução acelerada de até oito horas
