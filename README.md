@@ -84,7 +84,7 @@ O agente do mapa é o mesmo `claude` do terminal, com o seu login e as suas conf
 
 No painel, **Enter** envia uma mensagem e **Parar** interrompe o turno atual. Quando você envia mensagens seguidas, a sessão processa uma por vez. Se o processo encerrar, a fila em memória é descartada. Quando chega um pedido de permissão, escolha **Permitir**, **Permitir nesta sessão** (quando disponível) ou **Negar**. A permissão para a sessão vale enquanto o processo estiver aberto.
 
-Sessões abertas no app ou no terminal aparecem para acompanhamento. Para conversar com uma delas pelo painel, use **Continuar no mapa**. O Claude Code cria outra sessão com o histórico existente e um ID novo, preservando a original.
+Sessões abertas no app ou no terminal aparecem para acompanhamento. Para conversar com uma delas pelo painel, use **Continuar no mapa**. O Claude Code cria outra sessão com o histórico existente e um ID novo, preservando a original. Depois disso, o que você enviar para a sessão original vai para essa cópia, que guarda a conversa que você teve com ela; o painel avisa e oferece **Ir para a cópia**. Para começar outra cópia do zero, marque **criar uma cópia nova em vez disso**. As cópias seguintes ganham um número ("· mapa 2"). Cada cópia carrega o histórico inteiro da sessão original; para uma tarefa nova, **+ agente** começa uma sessão limpa e gasta menos.
 
 Após 15 minutos de inatividade ou um reinício do servidor, o agente fica retomável. Enviar outra mensagem reabre a sessão. O padrão é de até quatro processos gerenciados simultâneos. Se precisar de outra vaga, o servidor fecha o processo ocioso mais antigo.
 

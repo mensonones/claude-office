@@ -6,7 +6,8 @@
 //   POST /api/agents/:id/message    manda mensagem (retoma a sessão se o processo fechou)
 //   POST /api/agents/:id/stop       interrompe o turno atual
 //   POST /api/agents/:id/permission responde a um pedido de permissão (allow/deny)
-//   POST /api/agents/:id/fork       continua uma sessão do app/terminal como cópia (--fork-session)
+//   POST /api/agents/:id/fork       continua uma sessão do app/terminal como cópia (--fork-session);
+//                                   reaproveita a cópia que já existe, a menos que venha {fresh:true}
 //   POST /api/commands              comandos e subagentes que o claude oferece na pasta da sala
 //   POST /api/folders             pastas e worktrees que o Claude Code conhece (para escolher salas)
 //   POST /api/rooms/open           abre a sala no VS Code ({app:'code'}) ou no gerenciador de arquivos
@@ -294,6 +295,12 @@ async function api(req, res, url) {
     const m = url.pathname.match(/^\/api\/agents\/([\w-]+)\/(message|stop|permission|fork)$/);
     if (!m) return json(res, 404, { error: 'Rota desconhecida.' });
     if (m[2] === 'fork') {
+      // Se a sessão já tem uma cópia no mapa, a mensagem vai para ela; só cria outra se pedirem.
+      const copy = body.fresh ? null : runner.latestFork(m[1]);
+      if (copy) {
+        await runner.message(copy, body.text);
+        return json(res, 202, { agentId: copy, reused: true });
+      }
       return json(res, 202, { tempId: runner.fork(m[1], { text: body.text, mode: body.mode, name: body.name }) });
     }
     if (m[2] === 'message') await runner.message(m[1], body.text);

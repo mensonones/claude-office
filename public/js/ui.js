@@ -304,7 +304,7 @@ export class Panel {
       const res = await this.onPin(input.value);
       btn.disabled = false;
       error.textContent = res.ok ? '' : res.error;
-      if (res.ok) input.value = '';
+      if (res.ok) { input.value = ''; fresh.checked = false; }
     });
     this.pinBox = form;
     return form;
@@ -432,7 +432,19 @@ export class Panel {
     mode.title = 'Permissões da cópia no mapa';
     const actions = el('div', 'chat-actions');
     actions.append(hint, mode, stop, send);
-    box.append(note, input, actions, error);
+    // Sessão do app/terminal que já tem cópia no mapa: ir até ela ou criar outra.
+    const copyRow = el('div', 'chat-copy');
+    const goCopy = el('button', 'btn', 'Ir para a cópia');
+    goCopy.type = 'button';
+    goCopy.addEventListener('click', () => { if (chat.copyId) this.onSelect(chat.copyId); });
+    const freshLabel = el('label', 'follow');
+    const fresh = el('input');
+    fresh.type = 'checkbox';
+    freshLabel.append(fresh, document.createTextNode(' criar uma cópia nova em vez disso'));
+    fresh.addEventListener('change', () => this.render()); // troca o texto do botão e mostra as permissões
+    copyRow.append(goCopy, freshLabel);
+    copyRow.hidden = true;
+    box.append(note, copyRow, input, actions, error);
     attachCommandMenu(input, {
       getRoomId: () => this.crew.sprites.get(this.selected)?.data.roomId,
       fetcher: (roomId) => this.onListCommands(roomId),
@@ -445,7 +457,7 @@ export class Panel {
       send.disabled = true;
       error.textContent = '';
       const res = chat.forking
-        ? await this.onFork(this.selected, text, mode.value)
+        ? await this.onFork(this.selected, text, mode.value, fresh.checked)
         : await this.onSend(this.selected, text);
       send.disabled = false;
       if (res.ok) input.value = '';
@@ -460,7 +472,7 @@ export class Panel {
       const res = await this.onStop(this.selected);
       error.textContent = res.ok ? '' : res.error;
     });
-    const chat = { box, note, input, hint, mode, stop, send, error, actions, agentId: null, forking: false };
+    const chat = { box, note, input, hint, mode, stop, send, error, actions, copyRow, fresh, agentId: null, forking: false, copyId: null };
     return chat;
   }
 
@@ -514,7 +526,7 @@ export class Panel {
 
   updateChat(s) {
     const c = this.chat;
-    if (c.agentId !== s.id) { c.agentId = s.id; c.input.value = ''; c.error.textContent = ''; }
+    if (c.agentId !== s.id) { c.agentId = s.id; c.input.value = ''; c.error.textContent = ''; c.fresh.checked = false; }
     const control = s.data.control;
     const canRun = this.getConfig().canRun;
     const canTalk = s.kind !== 'sub' && (control === 'live' || control === 'resumable');
@@ -524,17 +536,32 @@ export class Panel {
     c.input.hidden = !showForm;
     c.actions.hidden = !showForm;
     c.mode.hidden = !c.forking;
+    c.copyRow.hidden = true;
     if (s.kind === 'sub') {
       c.note.textContent = 'Subagentes trabalham para o agente principal; fale com ele.';
       c.note.hidden = false;
       return;
     }
     if (c.forking) {
-      c.note.textContent = 'Esta sessão foi aberta no app ou no terminal, então o mapa não escreve nela. '
-        + 'Você pode continuá-la aqui como uma cópia: mesmo histórico, sessão nova. A original fica intacta.';
+      // a cópia mais recente desta sessão que está no mapa (o servidor manda as mensagens para ela)
+      const copy = [...this.crew.sprites.values()]
+        .filter((o) => o.data.forkOf === s.id && !o.leaving)
+        .sort((a, b) => (b.data.lastTs || 0) - (a.data.lastTs || 0))[0];
+      c.copyId = copy?.id ?? null;
+      c.copyRow.hidden = !copy;
+      c.mode.hidden = !!copy && !c.fresh.checked;
+      if (copy) {
+        c.note.textContent = `Esta sessão foi aberta no app ou no terminal e já tem uma cópia no mapa, "${copy.data.name}". `
+          + 'O que você enviar aqui vai para essa cópia, que guarda a conversa que você teve com ela.';
+        c.input.placeholder = 'Mensagem para a cópia no mapa…';
+        c.send.textContent = c.fresh.checked ? 'Criar cópia nova' : 'Enviar para a cópia';
+      } else {
+        c.note.textContent = 'Esta sessão foi aberta no app ou no terminal, então o mapa não escreve nela. '
+          + 'Você pode continuá-la aqui como uma cópia: mesmo histórico, sessão nova. A original fica intacta.';
+        c.input.placeholder = 'Primeira mensagem para a cópia…';
+        c.send.textContent = 'Continuar no mapa';
+      }
       c.note.hidden = false;
-      c.input.placeholder = 'Primeira mensagem para a cópia…';
-      c.send.textContent = 'Continuar no mapa';
       c.hint.textContent = '';
       c.stop.hidden = true;
       return;
@@ -545,7 +572,7 @@ export class Panel {
       return;
     }
     c.note.hidden = true;
-    c.input.placeholder = 'Mensagem para o agente… (Enter envia, Shift+Enter quebra linha)';
+    c.input.placeholder = 'Mensagem para o agente… (/ lista os comandos, Enter envia, Shift+Enter quebra linha)';
     c.send.textContent = 'Enviar';
     const busy = ['working', 'thinking', 'waiting'].includes(s.data.status);
     c.hint.textContent = control === 'live' ? (busy ? 'trabalhando…' : 'conectado') : 'a sessão será retomada ao enviar';

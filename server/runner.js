@@ -51,6 +51,7 @@ export class Runner {
     office.controlFor = (id) => this.controlOf(id);
     office.turnOver = (id) => { const run = this.runs.get(id); return !!run && !run.busy; };
     office.nameFor = (id) => this.saved.sessions[id]?.name || null; // sessões -p não têm título
+    office.forkOfFor = (id) => this.saved.sessions[id]?.forkOf || null; // cópia de qual sessão
     setInterval(() => this.closeIdle(), 60_000).unref();
     for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { this.shutdown(); process.exit(0); });
     process.on('exit', () => this.shutdown());
@@ -124,6 +125,16 @@ export class Runner {
     idle.child.stdin.end();
   }
 
+  // A cópia no mapa mais recente de uma sessão do app/terminal (null se não houver).
+  latestFork(sourceId) {
+    let best = null;
+    for (const [id, s] of Object.entries(this.saved.sessions)) {
+      if (s.forkOf !== sourceId || !fs.existsSync(s.cwd)) continue;
+      if (!best || String(s.created) > String(best.created)) best = { id, created: s.created };
+    }
+    return best?.id ?? null;
+  }
+
   // "Continuar no mapa": cria uma cópia (--fork-session) de uma sessão aberta no app ou no
   // terminal. A cópia tem o mesmo histórico e um id novo; a original só é lida, nunca escrita.
   fork(sourceId, { text, mode = 'acceptEdits', name } = {}) {
@@ -135,8 +146,10 @@ export class Runner {
     if (!MODES.includes(mode)) throw new Error('Modo de permissão inválido.');
     const first = String(text ?? '').trim();
     if (!first) throw new Error('Escreva a primeira mensagem para a cópia.');
+    // a segunda cópia em diante ganha um número, para não ficarem com o mesmo nome
+    const n = Object.values(this.saved.sessions).filter((s) => s.forkOf === sourceId).length + 1;
     const run = this.spawnRun({
-      cwd: room.path, roomId: room.id, mode, name: clip(name || `${src.name} · mapa`, 50), resume: sourceId, fork: true,
+      cwd: room.path, roomId: room.id, mode, name: clip(name || `${src.name} · mapa${n > 1 ? ` ${n}` : ''}`, 50), resume: sourceId, fork: true,
     });
     this.send(run, first);
     return run.tempId;
@@ -263,7 +276,7 @@ export class Runner {
       }
       const existing = this.office.agents.get(id);
       this.office.upsertAgent(id, {
-        kind: 'main', roomId: existing?.roomId || run.roomId, control: 'live', status: 'working',
+        kind: 'main', roomId: existing?.roomId || run.roomId, control: 'live', status: 'working', forkOf: run.forkOf || undefined,
         name: existing?.published ? undefined : run.name, lastTs: Date.now(),
       });
       if (first) this.office.send({ t: 'run-started', tempId: run.tempId, agentId: id });

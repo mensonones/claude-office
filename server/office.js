@@ -73,6 +73,7 @@ export class Office extends EventEmitter {
         status: 'idle', statusText: null, model: null, agentType: null, lastTs: 0, log: [], published: false,
         // 'live' = processo do mapa rodando; 'resumable' = criado pelo mapa, retomável; null = sessão de fora
         control: this.controlFor?.(id) ?? null,
+        forkOf: this.forkOfFor?.(id) ?? null, // sessão de origem, quando é uma cópia feita pelo mapa
       };
       this.agents.set(id, a);
     }

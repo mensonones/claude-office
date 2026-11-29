@@ -109,9 +109,17 @@ const panel = new Panel(document.getElementById('panel'), crew, view, {
   onListCommands: listCommands,
   onSend: (id, text) => post(`/api/agents/${encodeURIComponent(id)}/message`, { text }),
   onStop: (id) => post(`/api/agents/${encodeURIComponent(id)}/stop`, {}),
-  onFork: async (id, text, mode) => {
-    const res = await post(`/api/agents/${encodeURIComponent(id)}/fork`, { text, mode });
-    if (res.ok) { pendingRuns.add(res.tempId); toast('Criando a cópia da sessão no mapa…'); }
+  onFork: async (id, text, mode, fresh = false) => {
+    const res = await post(`/api/agents/${encodeURIComponent(id)}/fork`, { text, mode, fresh });
+    if (res.ok && res.reused) {
+      // a sessão já tinha uma cópia: a mensagem foi para ela
+      panel.select(res.agentId);
+      invalidate();
+      toast('Mensagem enviada para a cópia que já existe no mapa.');
+    } else if (res.ok) {
+      pendingRuns.add(res.tempId);
+      toast('Criando a cópia da sessão no mapa…');
+    }
     return res;
   },
   onPermission: (id, requestId, decision, remember) =>
