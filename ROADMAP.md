@@ -61,3 +61,9 @@ A Fase 4 está concluída. O escritório tem encaminhamento entre agentes, ferra
 - [x] Ensaio de duas worktrees sobre a base local, com conflitos, teste opcional e aviso quando os commits mudam
 - [x] Cartão por tarefa com diff, parecer e evidência de teste vinculada ao commit
 - [x] Dependências visíveis entre salas, fila suspensa até liberação e encaminhamento de contexto
+
+## Estabilização
+- [x] Fila de turnos por sessão e teste de regressão para mensagens concorrentes
+- [x] Painel Precisa de você com atalhos para as pendências da equipe
+- [x] Diff histórico vinculado ao teste do cartão de entrega
+- [x] Medição com 5, 20 e 50 salas e redução do trabalho ocioso do Git e do mapa

@@ -1,6 +1,6 @@
 # Claude Office
 
-Acompanhe e converse com agentes do Claude Code em um escritório 2D em pixel art. Cada sala representa uma pasta de projeto ou uma worktree do Git. Os personagens mostram quando uma sessão está lendo código, editando arquivos, rodando comandos ou esperando sua aprovação.
+Cada worktree é uma sala. Acompanhe agentes do Claude Code em um escritório 2D em pixel art e revise e teste as mudanças antes do merge. As salas também podem representar pastas de projeto.
 
 O Claude Office roda localmente com Node.js e Canvas 2D, sem dependências npm. A interface Wayfind noturna adapta o mapa à janela e posiciona o painel de agentes abaixo do mapa em telas estreitas.
 
@@ -12,6 +12,7 @@ O Claude Office roda localmente com Node.js e Canvas 2D, sem dependências npm. 
 
 - **Acompanhar o trabalho** no mapa, com agentes, subagentes, balões de atividade e histórico por sessão.
 - **Controlar agentes pelo navegador**, com conversa, interrupção, retomada e aprovação de ferramentas. Sessões externas podem continuar como cópias.
+- **Resolver pendências** em **Precisa de você**, com permissões, mensagens para aprovar, entregas e problemas do último ensaio desta aba.
 - **Gerenciar worktrees do Git**, criar salas, consultar mudanças por arquivo e revisar uma prévia antes do merge.
 - **Distribuir tarefas e pedir revisão**, com fila por sala, revisor opcional e uma caixa de entrada para mensagens e pedidos entre agentes.
 - **Personalizar o escritório**, com luz por horário, rádio lo-fi, layout adaptável e uma linha do tempo para rever a atividade.
@@ -72,7 +73,7 @@ Faça login uma vez no CLI com `claude auth login`. Depois, em **Salas**, use **
 | **Automático** | O Claude Code avalia as ações e encaminha os casos que precisam da sua decisão. |
 | **Só planejar** | O agente lê e propõe um plano. |
 
-No painel, **Enter** envia uma mensagem e **Parar** interrompe o turno atual. Quando chega um pedido de permissão, escolha **Permitir**, **Permitir nesta sessão** (quando disponível) ou **Negar**. A permissão para a sessão vale enquanto o processo estiver aberto.
+No painel, **Enter** envia uma mensagem e **Parar** interrompe o turno atual. Quando você envia mensagens seguidas, a sessão processa uma por vez. Se o processo encerrar, a fila em memória é descartada. Quando chega um pedido de permissão, escolha **Permitir**, **Permitir nesta sessão** (quando disponível) ou **Negar**. A permissão para a sessão vale enquanto o processo estiver aberto.
 
 Sessões abertas no app ou no terminal aparecem para acompanhamento. Para conversar com uma delas pelo painel, use **Continuar no mapa**. O Claude Code cria outra sessão com o histórico existente e um ID novo, preservando a original.
 
@@ -104,8 +105,14 @@ Os agentes do mapa recebem as ferramentas MCP `listar_colegas`, `enviar_mensagem
 
 - **Ensaiar** combina duas salas do mesmo repositório, na ordem escolhida, sobre o commit atual da pasta principal. O painel mostra os commits usados, conflitos e alterações locais que ficaram de fora. Se um commit mudar, o resultado fica desatualizado. A simulação preserva a branch, o índice e os arquivos das salas.
 - **Rodar npm test** no ensaio verifica o resultado combinado numa worktree temporária. O comando usa os scripts do repositório, exige confirmação e tem limite de 60 segundos. A verificação não instala dependências automaticamente. Em caso de falha, você pode encaminhar o resultado a um agente de uma das salas.
-- **Cartão de entrega**, no quadro de tarefas, reúne a descrição, o diff atual, o resultado do teste e o parecer de revisão. O teste fica associado ao commit verificado e a revisão ganha essa associação quando a sala estava limpa na captura do diff. Novos commits ou alterações locais deixam o registro anterior desatualizado.
+- **Cartão de entrega**, no quadro de tarefas, mostra separadamente a conclusão do turno, o resultado do teste e o parecer. Use **Ver diff atual** para ver a sala de agora e **Ver diff testado** para abrir a comparação registrada no teste. Testes antigos precisam ser refeitos para registrar a base. A revisão ganha associação a um commit quando a sala estava limpa na captura do diff. Novos commits ou alterações locais deixam a evidência anterior desatualizada.
 - **Dependências** liga a sala que espera à sala que precisa entregar. O mapa mostra essas ligações quando as duas estão visíveis. A fila da sala que espera fica suspensa até você liberar a dependência. Registre a entrega, encaminhe o contexto a um agente disponível se quiser e libere a fila quando estiver pronto. As dependências ficam em `data/dependencies.json`.
+
+### Exemplo com duas salas
+
+1. Uma sala de backend altera o contrato de uma API. Outra prepara a tela que consome esse contrato.
+2. Depois dos commits, selecione as duas em **Ensaiar** e marque **Rodar npm test**. O ensaio pode mostrar falhas de integração mesmo quando o Git junta os commits sem conflito.
+3. Abra **Precisa de você** para retomar a falha e encaminhar o resultado ao agente responsável. Antes de juntar, consulte o **Cartão de entrega** para ver qual versão foi testada.
 
 ## Configuração
 
@@ -168,6 +175,18 @@ $env:CLAUDE_OFFICE_CLAUDE_BIN = "scripts/mock-claude.js"
 $env:CLAUDE_OFFICE_MOCK_PROJECTS = "$env:TEMP\office-mock"
 npm start -- --port 4319 --projects "$env:CLAUDE_OFFICE_MOCK_PROJECTS" --data "$env:TEMP\office-mock-data"
 ```
+
+## Desempenho
+
+O servidor reaproveita a comparação Git enquanto os commits continuam iguais e compartilha a consulta da base por repositório. Em uma medição local no Windows, com worktrees sintéticas limpas do mesmo repositório, um ciclo com cache aquecido disparou:
+
+| Salas | Chamadas Git antes | Chamadas Git depois |
+| --- | ---: | ---: |
+| 5 | 25 | 7 |
+| 20 | 100 | 22 |
+| 50 | 250 | 52 |
+
+Com o escritório parado, a atualização dos personagens acompanha o ritmo de desenho ocioso, em torno de 8 vezes por segundo. A página volta a atualizar a cada quadro quando há animação ou interação.
 
 ## Créditos
 
