@@ -20,11 +20,12 @@ const exists = (p) => fsp.access(p).then(() => true, () => false);
 const read = (p) => fsp.readFile(p, 'utf8').catch(() => '');
 const readJson = async (p) => { try { return JSON.parse(await read(p)); } catch { return null; } };
 
-export async function detectStack(dir) {
+// Tecnologias de uma pasta só, pelos manifestos dela (sem descer em subpastas).
+async function detectDir(dir) {
   const found = new Set();
   const has = (f) => exists(path.join(dir, f));
   let names = [];
-  try { names = await fsp.readdir(dir); } catch { return []; }
+  try { names = await fsp.readdir(dir); } catch { return found; }
   const lower = new Set(names.map((n) => n.toLowerCase()));
 
   // JavaScript / TypeScript
@@ -92,7 +93,130 @@ export async function detectStack(dir) {
 
   // TypeScript já diz "JavaScript"; não mostra os dois.
   if (found.has('typescript')) found.delete('javascript');
-  return ORDER.filter((id) => found.has(id)).slice(0, MAX_SHOWN);
+  return found;
+}
+
+// ---- monorepos ----
+
+// Pastas que não são projetos: dependências, saídas de build, testes, exemplos, documentação.
+const SKIP_DIRS = new Set([
+  'node_modules', 'dist', 'build', 'out', 'target', 'vendor', 'coverage', 'tmp', 'temp',
+  '.venv', 'venv', 'env', '__pycache__', '.next', '.nuxt', '.svelte-kit', '.turbo', '.cache', '.gradle', '.idea', '.vscode',
+  'test', 'tests', '__tests__', 'e2e', 'fixtures', '__fixtures__', 'testdata', 'example', 'examples', 'docs', 'doc',
+]);
+const MAX_DIRS_SCANNED = 60;
+const MAX_PARTS = 12;
+const MAX_STACK = 8;
+
+// Linguagens e frameworks dizem mais que o runtime, que diz mais que ferramentas.
+const RUNTIMES = new Set(['nodedotjs', 'bun', 'deno']);
+const TOOLS = new Set(['tailwindcss', 'vite', 'prisma', 'docker']);
+const tierOf = (id) => (TOOLS.has(id) ? 2 : RUNTIMES.has(id) ? 1 : 0);
+
+async function subdirs(dir) {
+  try {
+    return (await fsp.readdir(dir, { withFileTypes: true }))
+      .filter((e) => e.isDirectory() && !e.name.startsWith('.') && !SKIP_DIRS.has(e.name.toLowerCase()))
+      .map((e) => e.name);
+  } catch { return []; }
+}
+
+// "apps/*", "packages/**", "./crates/core": só o que os monorepos costumam usar.
+async function expand(root, pattern) {
+  let p = String(pattern).trim().replace(/^\.\//, '').replace(/\/+$/, '');
+  if (!p || p.startsWith('!') || p.includes('..')) return [];
+  const star = p.indexOf('*');
+  if (star < 0) return [p];
+  const base = p.slice(0, star).replace(/\/+$/, '');
+  const deep = p.slice(star).startsWith('**');
+  const out = [];
+  for (const a of await subdirs(path.join(root, base))) {
+    const rel = base ? `${base}/${a}` : a;
+    out.push(rel);
+    if (deep) for (const b of await subdirs(path.join(root, rel))) out.push(`${rel}/${b}`);
+  }
+  return out;
+}
+
+// Pastas que o próprio repositório declara como pacotes/membros do workspace.
+async function declaredWorkspaces(root) {
+  const patterns = [];
+  const pkg = await readJson(path.join(root, 'package.json'));
+  const ws = Array.isArray(pkg?.workspaces) ? pkg.workspaces : pkg?.workspaces?.packages;
+  if (Array.isArray(ws)) patterns.push(...ws);
+  const lerna = await readJson(path.join(root, 'lerna.json'));
+  if (Array.isArray(lerna?.packages)) patterns.push(...lerna.packages);
+  const pnpm = await read(path.join(root, 'pnpm-workspace.yaml'));
+  const pnpmBlock = pnpm.split(/^packages:\s*$/m)[1];
+  if (pnpmBlock) {
+    for (const line of pnpmBlock.split(/\r?\n/)) {
+      if (/^\S/.test(line)) break; // fim da lista
+      const m = line.match(/^\s*-\s*['"]?([^'"#\s]+)/);
+      if (m) patterns.push(m[1]);
+    }
+  }
+  const cargo = await read(path.join(root, 'Cargo.toml'));
+  const members = cargo.match(/\[workspace\][\s\S]*?members\s*=\s*\[([\s\S]*?)\]/);
+  if (members) patterns.push(...[...members[1].matchAll(/["']([^"']+)["']/g)].map((m) => m[1]));
+  const gowork = await read(path.join(root, 'go.work'));
+  for (const m of gowork.matchAll(/use\s*\(([\s\S]*?)\)|use\s+(\S+)/g)) {
+    if (m[1]) patterns.push(...m[1].split(/\s+/).filter((s) => s && !s.startsWith('//')));
+    else if (m[2]) patterns.push(m[2]);
+  }
+  const dirs = new Set();
+  for (const p of patterns) for (const d of await expand(root, p)) dirs.add(d);
+  return [...dirs];
+}
+
+// Sem workspaces declarados: procura projetos até dois níveis abaixo da raiz (src/, web/admin/, sdks/rust/…).
+async function scanForProjects(root) {
+  const found = [];
+  let scanned = 0;
+  for (const a of await subdirs(root)) {
+    if (scanned++ >= MAX_DIRS_SCANNED) break;
+    found.push(a);
+    for (const b of await subdirs(path.join(root, a))) {
+      if (scanned++ >= MAX_DIRS_SCANNED) break;
+      found.push(`${a}/${b}`);
+    }
+  }
+  return found;
+}
+
+// Stack completa de uma sala: a raiz e, num monorepo, cada subprojeto.
+// stack: tecnologias juntas e ordenadas; parts: qual pasta tem o quê; monorepo: mais de um projeto.
+export async function detectStackDetailed(root) {
+  const parts = [];
+  const rootFound = await detectDir(root);
+  if (rootFound.size) parts.push({ path: '.', found: rootFound, depth: 0 });
+  const declared = await declaredWorkspaces(root);
+  const candidates = declared.length ? declared : await scanForProjects(root);
+  for (const rel of candidates) {
+    if (parts.length >= MAX_PARTS + 1) break;
+    const found = await detectDir(path.join(root, rel));
+    // monorepo TypeScript costuma declarar o typescript só na raiz: os pacotes herdam
+    if (rootFound.has('typescript') && found.delete('javascript')) found.add('typescript');
+    if (found.size) parts.push({ path: rel, found, depth: rel.split('/').length });
+  }
+  // peso: raiz 3, um nível abaixo 2, dois níveis 1 (workspaces declarados contam como um nível)
+  const weight = new Map();
+  for (const p of parts) {
+    const w = p.depth === 0 ? 3 : declared.length ? 2 : Math.max(1, 3 - p.depth);
+    for (const id of p.found) weight.set(id, (weight.get(id) || 0) + w);
+  }
+  const stack = [...weight.keys()]
+    .sort((a, b) => tierOf(a) - tierOf(b) || weight.get(b) - weight.get(a) || ORDER.indexOf(a) - ORDER.indexOf(b))
+    .slice(0, MAX_STACK);
+  return {
+    stack,
+    monorepo: parts.length > 1,
+    parts: parts.slice(0, MAX_PARTS).map((p) => ({ path: p.path, stack: ORDER.filter((id) => p.found.has(id)).slice(0, MAX_SHOWN) })),
+  };
+}
+
+// As tecnologias principais (até quatro), como antes.
+export async function detectStack(dir) {
+  return (await detectStackDetailed(dir)).stack.slice(0, MAX_SHOWN);
 }
 
 // Mantém room.stack atualizado: ao surgir uma sala e a cada 2 minutos.
@@ -112,9 +236,11 @@ export class RoomStacks {
     if (!room) return;
     this.pending.add(roomId);
     try {
-      const stack = await detectStack(room.path);
+      const { stack, parts, monorepo } = await detectStackDetailed(room.path);
       const current = this.office.rooms.get(roomId);
-      if (current && JSON.stringify(stack) !== JSON.stringify(current.stack)) this.office.upsertRoom(current.path, { stack });
+      const next = { stack, stackParts: parts, monorepo };
+      const prev = { stack: current?.stack, stackParts: current?.stackParts, monorepo: current?.monorepo };
+      if (current && JSON.stringify(next) !== JSON.stringify(prev)) this.office.upsertRoom(current.path, next);
     } finally {
       this.pending.delete(roomId);
     }

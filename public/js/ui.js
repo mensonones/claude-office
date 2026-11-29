@@ -2,6 +2,8 @@
 import { shortTool } from './crew.js';
 import { stackInfo } from './stack.js';
 
+const PANEL_STACK_MAX = 6; // logos ao lado do nome da sala no painel
+
 export const STATUS = {
   working: { label: 'trabalhando', color: '#4ade80' },
   thinking: { label: 'pensando', color: '#a78bfa' },
@@ -245,17 +247,27 @@ export class Panel {
       const nameRow = el('div', 'room-name-row');
       nameRow.append(el('span', 'room-name', room.isWorktree ? `${room.repo} / ${room.label}` : room.label));
       if (room.stack?.length) {
+        const shown = room.stack.slice(0, PANEL_STACK_MAX);
         const stack = el('span', 'room-stack');
         const names = room.stack.map((slug) => stackInfo(slug).title);
         stack.setAttribute('role', 'img');
         stack.setAttribute('aria-label', `Stack: ${names.join(', ')}`);
         stack.title = names.join(', ');
-        for (const slug of room.stack) {
+        for (const slug of shown) {
           const icon = el('span', 'stack-icon');
           icon.style.setProperty('--icon', `url("${stackInfo(slug).url}")`);
           stack.append(icon);
         }
+        if (room.stack.length > shown.length) stack.append(el('span', 'stack-more', `+${room.stack.length - shown.length}`));
         nameRow.append(stack);
+        // monorepo: quantos projetos e, na dica, a stack de cada pasta
+        if (room.monorepo && room.stackParts?.length) {
+          const mono = el('span', 'stack-mono', `${room.stackParts.length} projetos`);
+          mono.title = room.stackParts
+            .map((p) => `${p.path === '.' ? 'raiz' : p.path}: ${p.stack.map((s) => stackInfo(s).title).join(', ')}`)
+            .join('\n');
+          nameRow.append(mono);
+        }
       }
       titles.append(nameRow);
       const sub = el('div', 'room-sub');

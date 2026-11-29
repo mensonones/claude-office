@@ -26,6 +26,7 @@ const invalidate = () => { dirty = true; };
 const PLAQUE_ICON = 12;
 const PLAQUE_ICON_GAP = 6;
 const PLAQUE_ICON_COLOR = '#e9ecf2';
+const PLAQUE_STACK_MAX = 4; // logos na placa; o resto vira "+N"
 let staticTimer = null;
 const rebuildStaticSoon = () => {
   clearTimeout(staticTimer);
@@ -856,8 +857,12 @@ function drawOverlay(t) {
     const gitText = g ? g.short : '';
     const sep = sub && gitText ? '  ' : '';
     // logos da stack ao lado do nome da sala
-    const icons = (room.stack || []).map((slug) => stackImage(slug, PLAQUE_ICON_COLOR)).filter(Boolean);
-    const iconsW = icons.length ? PLAQUE_ICON_GAP + icons.length * PLAQUE_ICON + (icons.length - 1) * 4 : 0;
+    const icons = (room.stack || []).slice(0, PLAQUE_STACK_MAX).map((slug) => stackImage(slug, PLAQUE_ICON_COLOR)).filter(Boolean);
+    const extra = Math.max(0, (room.stack?.length || 0) - PLAQUE_STACK_MAX);
+    ctx.font = font(11);
+    const moreText = extra ? `+${extra}` : '';
+    const wMore = extra ? 4 + ctx.measureText(moreText).width : 0;
+    const iconsW = icons.length ? PLAQUE_ICON_GAP + icons.length * PLAQUE_ICON + (icons.length - 1) * 4 + wMore : 0;
     ctx.font = font(13, 800);
     const wTitle = ctx.measureText(title).width;
     const w1 = wTitle + iconsW;
@@ -880,6 +885,11 @@ function drawOverlay(t) {
     icons.forEach((img, i) => {
       ctx.drawImage(img, tx + wTitle + PLAQUE_ICON_GAP + i * (PLAQUE_ICON + 4), y + 4, PLAQUE_ICON, PLAQUE_ICON);
     });
+    if (moreText && icons.length) {
+      ctx.font = font(11);
+      ctx.fillStyle = color('muted');
+      ctx.fillText(moreText, tx + wTitle + PLAQUE_ICON_GAP + icons.length * (PLAQUE_ICON + 4), y + 5);
+    }
     if (sub || gitText) {
       ctx.font = font(11);
       const x0 = sx - w2 / 2;

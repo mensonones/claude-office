@@ -99,6 +99,8 @@ Os agentes do mapa recebem as ferramentas MCP `listar_colegas`, `enviar_mensagem
 
 O servidor olha os arquivos de projeto na raiz de cada sala (`package.json`, `Cargo.toml`, `go.mod`, `pyproject.toml`, `Gemfile`, `pom.xml`, `composer.json`, `pubspec.yaml`, `Dockerfile` e outros) e mostra até quatro tecnologias, os frameworks antes da linguagem. Os logos aparecem ao lado do nome da sala na placa do mapa e no painel, e a tecnologia principal vira um pôster na parede da sala, na cor da marca. A detecção roda quando a sala aparece e a cada 2 minutos.
 
+Em monorepos, a sala junta a stack de cada projeto. Primeiro valem os workspaces declarados (`workspaces` do `package.json`, `pnpm-workspace.yaml`, `lerna.json`, `[workspace]` do `Cargo.toml` e `go.work`). Sem eles, o servidor procura projetos até dois níveis abaixo da raiz, como `src/`, `web/admin/` ou `sdks/rust/`, e pula `node_modules`, saídas de build, testes, exemplos e documentação. O que está mais perto da raiz pesa mais na ordem. A placa mostra quatro logos e "+N" para o resto; o painel mostra até seis e "N projetos", com a stack de cada pasta na dica.
+
 ### Trabalhar com worktrees
 
 - **Nova sala** cria uma branch e uma worktree a partir da sala de origem. A pasta fica ao lado do repositório, em um diretório como `loja-worktrees/feat-pagamento`. Preencha a tarefa se quiser iniciar um agente na sala nova.
