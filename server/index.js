@@ -28,7 +28,7 @@ import { Tasks } from './tasks.js';
 import { Dependencies } from './dependencies.js';
 import { resolvedRooms, simulate, verifyCommit, version } from './integration.js';
 import { openFolder } from './open.js';
-import { roomDiff } from './git.js';
+import { deliveryBase, roomDiff, testedDiff } from './git.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.resolve(__dirname, '..', 'public');
@@ -209,14 +209,19 @@ async function api(req, res, url) {
       const task = tasks.items.find((item) => item.id === body.id);
       const room = task && office.rooms.get(task.roomId);
       if (!task || !room?.mainRoot) throw new Error('A tarefa não tem uma sala Git disponível.');
+      if (body.diff === true) {
+        if (!task.verification) throw new Error('Ainda não há teste registrado.');
+        return json(res, 200, await testedDiff(room, task.verification));
+      }
       if (body.test === true) {
         await runOfficeCheck(async () => {
           if (task.status !== 'done' || task.review?.status === 'running') throw new Error('Aguarde a conclusão da tarefa e da revisão.');
           const before = await version(room.path);
           if (before.dirty) throw new Error('Faça commit das alterações locais para testar uma versão identificável.');
+          const base = await deliveryBase(room, before.head);
           const check = await verifyCommit(room.mainRoot, before.head);
           if (tasks.items.includes(task)) {
-            task.verification = { ...check, at: Date.now() };
+            task.verification = { ...check, base, at: Date.now() };
             tasks.save();
           }
         });

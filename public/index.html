@@ -21,6 +21,7 @@
     <span id="conn" class="conn">conectando…</span>
     <span id="office-light" class="window" aria-label="Período do dia"></span>
     <div class="tools" role="group" aria-label="Visualização do mapa">
+      <button id="attention-open" type="button" class="btn" hidden>Precisa de você</button>
       <button id="integration-open" type="button" class="btn" hidden>Ensaiar</button>
       <button id="dependencies-open" type="button" class="btn" hidden>Dependências</button>
       <button id="toggle-tasks" type="button" class="btn" hidden>Tarefas</button>
@@ -214,6 +215,7 @@
     <div class="diff-controls">
       <button id="delivery-test" class="btn primary" type="button">Rodar npm test</button>
       <button id="delivery-diff" class="btn" type="button">Ver diff atual</button>
+      <button id="delivery-tested-diff" class="btn" type="button" disabled>Ver diff testado</button>
     </div>
     <form method="dialog" class="dialog-actions"><button class="btn">Fechar</button></form>
   </dialog>
@@ -229,6 +231,13 @@
     </form>
     <p id="dependencies-status" role="status" class="dialog-room"></p>
     <div id="dependencies-content" class="workflow-content"></div>
+    <form method="dialog" class="dialog-actions"><button class="btn">Fechar</button></form>
+  </dialog>
+
+  <dialog id="office-attention" class="workflow-dialog" aria-labelledby="attention-title">
+    <h2 id="attention-title">Precisa de você</h2>
+    <p id="attention-status" role="status" class="dialog-room"></p>
+    <div id="attention-list" class="workflow-content"></div>
     <form method="dialog" class="dialog-actions"><button class="btn">Fechar</button></form>
   </dialog>
 

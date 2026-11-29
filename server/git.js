@@ -111,8 +111,32 @@ function readDiff(dir, args) {
   });
 }
 
+const diffFlags = ['--no-ext-diff', '--no-textconv', '--no-color', '--no-relative', '--submodule=short', '--src-prefix=a/', '--dst-prefix=b/'];
+
+export async function deliveryBase(room, head) {
+  const ref = room.isWorktree ? await run(room.mainRoot, ['rev-parse', '--verify', 'HEAD']) : '@{upstream}';
+  const base = ref && await run(room.path, ['merge-base', ref, head]);
+  if (base && base !== head) return { commit: base, label: room.isWorktree ? 'base da branch principal' : 'base do upstream' };
+  const parent = await run(room.path, ['rev-parse', '--verify', head + '^']);
+  return { commit: parent, label: parent ? 'commit anterior' : 'árvore inicial' };
+}
+
+export async function testedDiff(room, evidence) {
+  const { commit, base } = evidence;
+  const oid = /^[0-9a-f]{40}$|^[0-9a-f]{64}$/;
+  if (!oid.test(commit) || !base || (base.commit !== null && !oid.test(base.commit))) {
+    throw new Error('Rode um novo teste para registrar o diff desta entrega.');
+  }
+  const args = base.commit
+    ? ['diff', ...diffFlags, base.commit, commit, '--']
+    : ['diff-tree', ...diffFlags, '--root', '--no-commit-id', '-r', '-p', commit, '--'];
+  const text = await readDiff(room.path, args);
+  const range = base.commit ? base.commit.slice(0, 12) + ' → ' : '';
+  return { base: `${base.label} / ${range}${commit.slice(0, 12)}`, patches: [{ label: 'Alterações verificadas', text }] };
+}
+
 export async function roomDiff(room, scope) {
-  const args = ['diff', '--no-ext-diff', '--no-textconv', '--no-color', '--no-relative', '--submodule=short', '--src-prefix=a/', '--dst-prefix=b/'];
+  const args = ['diff', ...diffFlags];
   if (scope === 'local') {
     const [staged, unstaged, untracked] = await Promise.all([
       readDiff(room.path, [...args, '--cached', '--']),

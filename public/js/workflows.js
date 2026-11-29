@@ -37,12 +37,14 @@ export function setupWorkflows({ post, getRooms, getAgents, openDiff, invalidate
   const deliveryContent = get('delivery-content');
   const deliveryStatus = get('delivery-status');
   const deliveryTest = get('delivery-test');
+  const deliveryTestedDiff = get('delivery-tested-diff');
   const dependencyDialog = get('office-dependencies');
   const dependencyForm = get('dependencies-form');
   const dependencyStatus = get('dependencies-status');
   const dependencyContent = get('dependencies-content');
   let links = [];
   let rehearsal;
+  let rehearsalStale = false;
   let integrationBusy = false;
   let integrationCheckPending = false;
   let deliveryId;
@@ -100,7 +102,7 @@ export function setupWorkflows({ post, getRooms, getAgents, openDiff, invalidate
     const main = rooms.get(first.value)?.mainRoot;
     fillRooms(second, [...rooms.values()].filter((room) => main && room.mainRoot === main && room.id !== first.value), 'Selecione a segunda sala');
   }
-  get('integration-open').addEventListener('click', () => {
+  function openIntegration() {
     if (integrationBusy) return;
     const previous = first.value;
     fillRooms(first, [...getRooms().values()].filter((room) => room.mainRoot), 'Selecione a primeira sala');
@@ -109,7 +111,8 @@ export function setupWorkflows({ post, getRooms, getAgents, openDiff, invalidate
     if (rehearsal) second.value = rehearsal.rooms[1].id;
     integration.showModal();
     refreshRehearsal();
-  });
+  }
+  get('integration-open').addEventListener('click', openIntegration);
   first.addEventListener('change', updateSecond);
   integrationForm.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -120,6 +123,7 @@ export function setupWorkflows({ post, getRooms, getAgents, openDiff, invalidate
     const submit = integrationForm.querySelector('button');
     submit.disabled = true;
     rehearsal = null;
+    rehearsalStale = false;
     integrationContent.replaceChildren();
     integrationStatus.textContent = test ? 'Simulando merge e rodando testes…' : 'Simulando merge…';
     const response = await post('/api/integration', { roomIds: [first.value, second.value], test });
@@ -146,15 +150,17 @@ export function setupWorkflows({ post, getRooms, getAgents, openDiff, invalidate
     else if (!rehearsal.conflict) integrationContent.append(node('p', 'Testes combinados não executados.', 'muted'));
     if (rehearsal.conflict || rehearsal.check?.passed === false) addRehearsalHandoff(rehearsal);
   });
-  async function refreshRehearsal() {
-    if (!integration.open || !rehearsal || integrationCheckPending) return;
+  async function refreshRehearsal(force = false) {
+    if ((!integration.open && !force) || !rehearsal || integrationCheckPending) return;
     const previous = rehearsal;
     integrationCheckPending = true;
     const response = await post('/api/integration', { roomIds: previous.rooms.map((room) => room.id), inspect: true });
     integrationCheckPending = false;
-    if (rehearsal !== previous || !integration.open) return;
+    if (rehearsal !== previous) return;
     if (!response.ok) { integrationStatus.textContent = 'Não foi possível confirmar se o ensaio continua atual.'; return; }
-    if (response.base.head !== previous.base.head || response.rooms.some((room, i) => room.head !== previous.rooms[i].head)) {
+    rehearsalStale = response.base.head !== previous.base.head ||
+      response.rooms.some((room, i) => room.head !== previous.rooms[i].head);
+    if (rehearsalStale) {
       integrationStatus.textContent = 'Resultado desatualizado. Algum commit mudou. Faça outro ensaio.';
     } else integrationStatus.textContent = previous.conflict ? 'O Git encontrou conflitos.' : 'Merge simulado sem conflitos.';
   }
@@ -182,13 +188,16 @@ export function setupWorkflows({ post, getRooms, getAgents, openDiff, invalidate
     if (deliverySignature === signature) return;
     deliverySignature = signature;
     deliveryRoom = task.roomId;
+    deliveryTestedDiff.disabled = !task.verification?.base;
     deliveryStatus.textContent = `Versão atual: ${abbrev(version.head)}${version.dirty ? ' · mudanças locais pendentes' : ''}`;
     deliveryTest.disabled = version.dirty || task.status !== 'done' || task.review?.status === 'running';
     deliveryContent.replaceChildren(node('h3', task.title), node('p', task.text, 'task-review-text'));
-    deliveryContent.append(node('p', task.error || (task.status === 'done' ? 'Tarefa concluída.' : 'Tarefa ainda pendente.'), 'muted'));
+    deliveryContent.append(node('h3', 'Execução'));
+    deliveryContent.append(node('p', task.error || (task.status === 'done' ? 'Turno concluído.' : 'Turno ainda pendente.'), 'muted'));
     deliveryContent.append(node('h3', 'Testes'));
     if (task.verification) {
       logLine(deliveryContent, task.verification, task.verification.commit === version.head && !version.dirty);
+      if (!task.verification.base) deliveryContent.append(node('p', 'Rode um novo teste para registrar o diff.', 'muted'));
     } else deliveryContent.append(node('p', 'Nenhuma verificação registrada.', 'muted'));
     deliveryContent.append(node('h3', 'Revisão'));
     const reviewLabels = { running: 'Em andamento', done: 'Concluída', failed: 'Falhou', skipped: 'Pulada' };
@@ -206,6 +215,7 @@ export function setupWorkflows({ post, getRooms, getAgents, openDiff, invalidate
     loadDelivery(true);
   });
   get('delivery-diff').addEventListener('click', () => { if (deliveryRoom) openDiff(deliveryRoom); });
+  deliveryTestedDiff.addEventListener('click', () => { if (deliveryRoom) openDiff(deliveryRoom, deliveryId); });
 
   function renderDependencies() {
     if (!dependencyDialog.open) return;
@@ -216,6 +226,7 @@ export function setupWorkflows({ post, getRooms, getAgents, openDiff, invalidate
       const consumer = rooms.get(item.consumer);
       const provider = rooms.get(item.provider);
       const card = node('article', '', 'task-card');
+      card.dataset.dependency = item.id;
       const labels = { waiting: 'Aguardando entrega', ready: 'Aguardando revisão da entrega', released: 'Liberada' };
       card.append(node('h3', `${consumer ? asRoom(consumer) : 'Sala indisponível'} espera ${provider ? asRoom(provider) : 'sala indisponível'}`));
       card.append(node('p', labels[item.status], 'dialog-room'), node('p', item.text));
@@ -250,14 +261,20 @@ export function setupWorkflows({ post, getRooms, getAgents, openDiff, invalidate
     const response = await post('/api/dependencies/update', { id, action, context });
     dependencyStatus.textContent = response.ok ? '' : response.error;
   }
-  get('dependencies-open').addEventListener('click', () => {
+  function openDependencies(id) {
     const rooms = [...getRooms().values()];
     fillRooms(get('dependency-consumer'), rooms, 'Selecione a sala');
     fillRooms(get('dependency-provider'), rooms, 'Selecione a sala');
     dependencyStatus.textContent = '';
     dependencyDialog.showModal();
     renderDependencies();
-  });
+    if (id) {
+      const card = [...dependencyContent.children].find((item) => item.dataset.dependency === id);
+      card?.scrollIntoView({ block: 'nearest' });
+      card?.querySelector('select')?.focus({ preventScroll: true });
+    }
+  }
+  get('dependencies-open').addEventListener('click', () => openDependencies());
   dependencyForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     const submit = dependencyForm.querySelector('button');
@@ -274,6 +291,16 @@ export function setupWorkflows({ post, getRooms, getAgents, openDiff, invalidate
   setInterval(() => { refreshRehearsal(); loadDelivery(); }, 5000);
 
   return {
+    openIntegration,
+    openDependencies,
+    refreshAttention: () => refreshRehearsal(true),
+    attentionIssue() {
+      if (!rehearsal) return null;
+      if (rehearsalStale) return 'Os commits mudaram desde o último ensaio.';
+      if (rehearsal.conflict) return 'O último ensaio encontrou conflitos.';
+      if (rehearsal.check?.passed === false) return 'npm test falhou no último ensaio.';
+      return null;
+    },
     enable(enabled) { get('integration-open').hidden = get('dependencies-open').hidden = !enabled; },
     setDependencies(items) { links = items; renderDependencies(); invalidate(); },
     links() { return links.filter((item) => item.status !== 'released'); },
@@ -285,6 +312,7 @@ export function setupWorkflows({ post, getRooms, getAgents, openDiff, invalidate
       deliveryStatus.textContent = 'Carregando entrega…';
       deliveryContent.replaceChildren();
       deliveryTest.disabled = true;
+      deliveryTestedDiff.disabled = true;
       delivery.showModal();
       loadDelivery();
     },

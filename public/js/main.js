@@ -5,6 +5,7 @@ import { Panel, STATUS, gitSummary } from './ui.js';
 import { View } from './view.js';
 import { loadSprites } from './sprites.js';
 import { setupReplay } from './replay.js';
+import { setupAttention } from './attention.js';
 import { setupWorkflows } from './workflows.js';
 import { setupRadio } from './radio.js';
 import { lightAt, setupAmbience } from './ambience.js';
@@ -103,6 +104,20 @@ const panel = new Panel(document.getElementById('panel'), crew, view, {
 
 const workflows = setupWorkflows({
   post, getRooms: () => crew.rooms, getAgents: () => crew.sprites, openDiff: openRoomDiff, invalidate,
+});
+
+const attention = setupAttention({
+  post, agents: () => crew.sprites, rooms: () => crew.rooms, workflows,
+  openAgent(id) {
+    const sprite = crew.sprites.get(id);
+    if (!sprite) return;
+    if (document.body.classList.contains('no-panel')) document.getElementById('toggle-panel').click();
+    panel.onFocusRoom(sprite.data.roomId);
+    panel.select(id);
+    document.getElementById('panel').scrollTop = 0;
+    document.querySelector('#panel .detail')?.scrollIntoView({ block: 'nearest' });
+    invalidate();
+  },
 });
 
 const taskBoard = document.getElementById('task-board');
@@ -291,15 +306,19 @@ const diffStatus = document.getElementById('diff-status');
 const diffContent = document.getElementById('diff-content');
 const diffControls = diffDialog.querySelectorAll('[data-diff-scope]');
 let diffRoomId;
+let diffTaskId;
 let diffRequest = 0;
 
-function openRoomDiff(roomId) {
+function openRoomDiff(roomId, taskId = null) {
   const room = crew.rooms.get(roomId);
   if (!room) return;
   diffRoomId = roomId;
+  diffTaskId = taskId;
+  document.getElementById('diff-title').textContent = taskId ? 'Diff testado' : 'Diff da sala';
   document.getElementById('diff-room').textContent = room.label;
+  for (const button of diffControls) button.hidden = Boolean(taskId);
   diffDialog.showModal();
-  loadRoomDiff('local');
+  loadRoomDiff(taskId ? 'tested' : 'local');
 }
 
 for (const button of diffControls) {
@@ -313,7 +332,9 @@ async function loadRoomDiff(scope) {
   }
   diffContent.replaceChildren();
   diffStatus.textContent = 'Carregando alterações…';
-  const result = await post('/api/rooms/diff', { roomId: diffRoomId, scope });
+  const result = scope === 'tested'
+    ? await post('/api/tasks/delivery', { id: diffTaskId, diff: true })
+    : await post('/api/rooms/diff', { roomId: diffRoomId, scope });
   if (request !== diffRequest || !diffDialog.open) return;
   if (!result.ok || result.unavailable) {
     diffStatus.textContent = result.error || result.unavailable;
@@ -962,6 +983,10 @@ function frame(now) {
     requestAnimationFrame(frame);
     return;
   }
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  const t = now / 1000;
+  crew.update(dt);
   dirty = false;
   lastDraw = now;
 
@@ -983,10 +1008,6 @@ function frame(now) {
   ctx.setTransform(dpr * cam.z, 0, 0, dpr * cam.z, -cam.x * cam.z * dpr, -cam.y * cam.z * dpr);
   ctx.imageSmoothingEnabled = false;
   if (world.rooms.length) ctx.drawImage(staticLayer, 0, 0);
-  const dt = Math.min(0.1, (now - last) / 1000);
-  last = now;
-  const t = now / 1000;
-  crew.update(dt);
   const onstage = [...crew.sprites.values()].filter((s) => !s.offstage);
   const busy = new Set(onstage.filter((s) => !s.leaving).map((s) => s.data.roomId));
   drawDynamic(ctx, world, t, busy);
@@ -1111,6 +1132,7 @@ function connect() {
         config = ev.config || config;
         taskToggle.hidden = !config.canRun;
         workflows.enable(config.canRun);
+        attention.enable(config.canRun);
         workflows.setDependencies(ev.dependencies || []);
         connEl.textContent = config.demo ? 'demonstração ao vivo' : 'ao vivo';
         document.getElementById('window').textContent = `sessões das últimas ${config.hours}h`;
@@ -1120,8 +1142,9 @@ function connect() {
         for (const a of ev.agents) lastStatus.set(a.id, a.status);
         break;
       case 'usage': renderUsage(ev.usage); break;
-      case 'dependencies': workflows.setDependencies(ev.items); break;
+      case 'dependencies': workflows.setDependencies(ev.items); attention.refresh(); break;
       case 'collaboration-pending':
+        attention.refresh();
         if (taskBoard.open) refreshTasks();
         else toast('Um agente enviou um pedido para aprovação em Tarefas.');
         break;

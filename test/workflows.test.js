@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { Dependencies } from '../server/dependencies.js';
+import { deliveryBase, roomStatus, statusBase, testedDiff } from '../server/git.js';
 import { simulate, verifyCommit, version } from '../server/integration.js';
 
 const git = (dir, ...args) => execFileSync('git', ['-C', dir,
@@ -37,6 +38,18 @@ test('ensaia duas salas, testa a combinação e preserva as worktrees', async (t
   assert.ok(result.combined);
   assert.equal(result.rooms[0].dirty, true);
   assert.throws(() => git(root, 'show', result.combined + ':local.txt'));
+  const room = { path: first, mainRoot: root, isWorktree: true };
+  const cache = {};
+  const baseState = await statusBase(root);
+  const before = await roomStatus(first, baseState, cache);
+  assert.equal(before.ahead, 1);
+  assert.equal(before.cadd, 1);
+  assert.equal(before.untracked, 1);
+  const range = cache.range;
+  const sample = {
+    commit: result.rooms[0].head,
+    base: await deliveryBase(room, result.rooms[0].head),
+  };
   const single = await verifyCommit(root, result.rooms[0].head);
   assert.equal(single.passed, true);
   const combined = await verifyCommit(root, result.combined);
@@ -55,6 +68,13 @@ test('ensaia duas salas, testa a combinação e preserva as worktrees', async (t
   assert.deepEqual(conflict.conflict, { roomId: 'B', paths: ['common.txt'] });
   assert.equal(conflict.combined, undefined);
   assert.notEqual(conflict.rooms[0].head, result.rooms[0].head);
+  assert.equal((await roomStatus(first, baseState, cache)).ahead, 2);
+  assert.notEqual(cache.range, range);
+  const historical = (await testedDiff(room, sample)).patches[0].text;
+  assert.match(historical, /first.txt/);
+  assert.doesNotMatch(historical, /common.txt|local.txt/);
+  const initial = await testedDiff(room, { commit: baseState.oid, base: { commit: null, label: 'árvore inicial' } });
+  assert.match(initial.patches[0].text, /package.json/);
 });
 
 test('dependência bloqueia até liberação e rejeita ciclos', async (t) => {
