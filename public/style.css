@@ -221,6 +221,19 @@ body.no-panel #toasts { right: var(--space-md); }
 #radio-custom { width: 100%; min-height: 32px; background: var(--color-paper-3); color: var(--color-ink); border: var(--rule-bar) solid var(--color-ink-rule); padding-inline: var(--space-xs); }
 #office-volume { width: 100%; accent-color: var(--color-accent); }
 
+/* Rádio: o botão do topo mostra o estado. Tocando é "ao vivo", então leva o cobalto do tema. */
+#office-sound { gap: var(--space-xs); max-width: 28ch; }
+#office-sound > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#office-sound svg { flex-shrink: 0; }
+#office-sound[data-state="connecting"] { color: var(--color-muted); }
+#office-sound[data-state="playing"] { border-color: var(--color-accent); color: var(--color-accent); font-weight: 800; }
+#office-sound[data-state="playing"]:hover { background: var(--color-paper-2); color: var(--color-ink); }
+#office-sound[data-state="error"] { border-color: var(--color-error); color: var(--color-error); }
+#radio-status[data-state="connecting"] { color: var(--color-muted); }
+#radio-status[data-state="playing"] { color: var(--color-accent); }
+#radio-status[data-state="error"] { color: var(--color-error); }
+#radio-status[data-state="off"] { color: var(--color-muted); }
+
 #office-replay { width: min(900px, 92vw); max-height: 88vh; padding: var(--space-md); border: var(--rule-bar) solid var(--color-ink-rule); background: var(--color-paper); color: var(--color-ink); }
 #office-replay::backdrop { background: var(--color-backdrop); }
 #replay-canvas { display: block; width: 100%; height: min(42vh, 360px); margin-block: var(--space-xs); background: var(--color-stage); }

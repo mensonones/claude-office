@@ -7,7 +7,7 @@ import { loadSprites } from './sprites.js';
 import { setupReplay } from './replay.js';
 import { setupAttention } from './attention.js';
 import { setupWorkflows } from './workflows.js';
-import { setupRadio } from './radio.js';
+import { setupRadio, radioState } from './radio.js';
 import { lightAt, setupAmbience } from './ambience.js';
 
 const canvas = document.getElementById('view');
@@ -966,8 +966,13 @@ for (const ev of ['pointermove', 'pointerdown', 'pointerup', 'wheel', 'dblclick'
   canvas.addEventListener(ev, invalidate, { passive: true });
 }
 
+// Notas do rádio só se movem sem "movimento reduzido"; com ele, ficam paradas e o mapa segue econômico.
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+window.addEventListener('radio-change', () => invalidate());
+
 function lively() {
   if (dirty || panel.follow || crew.particles.length) return true;
+  if (radioState.status === 'playing' && !reducedMotion.matches) return true;
   for (const s of crew.sprites.values()) {
     if (s.offstage) continue;
     if (s.path.length || s.alpha < 1 || s.leaving || s.queue.length || s.bubble || s.busy) return true;
@@ -1010,7 +1015,7 @@ function frame(now) {
   if (world.rooms.length) ctx.drawImage(staticLayer, 0, 0);
   const onstage = [...crew.sprites.values()].filter((s) => !s.offstage);
   const busy = new Set(onstage.filter((s) => !s.leaving).map((s) => s.data.roomId));
-  drawDynamic(ctx, world, t, busy);
+  drawDynamic(ctx, world, t, busy, { playing: radioState.status === 'playing', still: reducedMotion.matches });
   const sprites = onstage.sort((a, b) => a.y - b.y);
   for (const s of sprites) drawCharacter(ctx, s, t);
   for (const room of world.rooms) drawCouchFront(ctx, room);

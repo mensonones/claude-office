@@ -3,6 +3,13 @@ const stations = [
   { id: 'chillsynth', name: 'ChillSynth FM', url: 'https://stream.nightride.fm/chillsynth.mp3' },
 ];
 const key = 'claude-office:radio';
+const ERROR_SHOWN_MS = 6000;
+
+// Estado que o resto da página lê: o botão do topo, a janela e o radinho no mapa.
+// status: 'off' | 'connecting' | 'playing' | 'error'
+export const radioState = { status: 'off', station: '', muted: false };
+
+const BARS_SVG = '<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><rect x="1" y="5" width="2" height="6" fill="currentColor"/><rect x="5" y="2" width="2" height="9" fill="currentColor"/><rect x="9" y="6" width="2" height="5" fill="currentColor"/></svg>';
 
 export function setupRadio() {
   const dialog = document.getElementById('office-radio');
@@ -31,7 +38,41 @@ export function setupRadio() {
     customLabel.hidden = custom.hidden = select.value !== 'custom';
   }
 
-  function stop(message = 'Rádio desligada.') {
+  let errorTimer;
+
+  // Mostra o estado no botão do topo e na linha de status, e avisa o mapa.
+  function setState(next, station = radioState.station) {
+    clearTimeout(errorTimer);
+    radioState.status = next;
+    radioState.station = station;
+    radioState.muted = Number(volume.value) === 0;
+    open.dataset.state = next;
+    status.dataset.state = next;
+    open.setAttribute('aria-busy', String(next === 'connecting'));
+    const label = document.createElement('span');
+    if (next === 'playing') {
+      open.innerHTML = BARS_SVG;
+      label.textContent = radioState.muted ? `${station} (mudo)` : station;
+      open.title = `Tocando ${station}. Clique para trocar de estação, mudar o volume ou parar.`;
+    } else if (next === 'connecting') {
+      open.replaceChildren();
+      label.textContent = 'Conectando…';
+      open.title = `Conectando a ${station}…`;
+    } else if (next === 'error') {
+      open.replaceChildren();
+      label.textContent = 'Rádio falhou';
+      open.title = 'Não foi possível tocar a estação. Clique para tentar outra.';
+      errorTimer = setTimeout(() => { if (radioState.status === 'error') setState('off'); }, ERROR_SHOWN_MS);
+    } else {
+      open.replaceChildren();
+      label.textContent = 'Rádio';
+      open.title = 'Rádio do escritório';
+    }
+    open.append(label);
+    window.dispatchEvent(new CustomEvent('radio-change', { detail: { ...radioState } }));
+  }
+
+  function stop(message = 'Rádio desligada.', state = 'off') {
     clearTimeout(timeout);
     const previous = audio;
     audio = null;
@@ -40,9 +81,9 @@ export function setupRadio() {
       previous.removeAttribute('src');
       previous.load();
     }
-    open.textContent = 'Rádio';
     play.textContent = 'Tocar';
     status.textContent = message;
+    setState(state);
   }
 
   function start() {
@@ -62,12 +103,14 @@ export function setupRadio() {
     const name = station?.name || 'Stream personalizado';
     status.textContent = `Conectando a ${name}…`;
     play.textContent = 'Parar';
+    setState('connecting', name);
     const fail = () => {
-      if (audio === stream) stop('Não foi possível tocar a estação. Tente novamente ou escolha outra.');
+      if (audio === stream) stop('Não foi possível tocar a estação. Tente novamente ou escolha outra.', 'error');
     };
     const wait = () => {
       if (audio !== stream) return;
       status.textContent = `Conectando a ${name}…`;
+      if (radioState.status !== 'connecting') setState('connecting', name);
       clearTimeout(timeout);
       timeout = setTimeout(fail, 15_000);
     };
@@ -77,7 +120,7 @@ export function setupRadio() {
       if (audio !== stream) return;
       clearTimeout(timeout);
       status.textContent = `Tocando ${name}`;
-      open.textContent = 'Rádio ao vivo';
+      setState('playing', name);
     });
     stream.addEventListener('error', fail);
     stream.addEventListener('ended', () => {
@@ -112,6 +155,9 @@ export function setupRadio() {
   volume.addEventListener('input', () => {
     if (audio) audio.volume = Number(volume.value) / 100;
     save();
+    // Mudo e volta do mudo aparecem no botão enquanto toca.
+    const muted = Number(volume.value) === 0;
+    if (radioState.status === 'playing' && muted !== radioState.muted) setState('playing');
   });
   updateFields();
   stop();

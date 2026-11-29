@@ -268,9 +268,38 @@ function drawPlant(g, x, y) {
 
 // ---------- elementos animados ----------
 
-export function drawDynamic(g, world, t, roomsBusy) {
+// Radinho em cima da estante de cada sala. Tocando: LED aceso e notas subindo
+// (paradas quando o sistema pede movimento reduzido). Desligado: só o rádio.
+function drawRadio(g, X, Y, t, radio) {
+  const rx = X + 4 * T - 15, ry = Y + T - 17;
+  const playing = radio?.playing;
+  R(g, rx + 9, ry - 4, 1, 4, '#8d93a0');           // antena
+  R(g, rx, ry, 12, 7, '#3b3f4a');                  // corpo
+  R(g, rx, ry, 12, 1, '#565b68');
+  R(g, rx + 1, ry + 2, 4, 4, '#1f2229');           // alto-falante
+  R(g, rx + 2, ry + 3, 2, 2, playing ? '#8d93a0' : '#3b3f4a');
+  R(g, rx + 7, ry + 2, 4, 1, '#c9ced6');           // dial
+  R(g, rx + 9, ry + 4, 2, 2, playing ? '#7ee787' : '#24412c'); // LED
+  if (!playing) return;
+  const notes = radio.still ? [0.35] : [0, 1 / 3, 2 / 3];
+  notes.forEach((offset, i) => {
+    const k = radio.still ? offset : (t * 0.55 + offset) % 1;
+    const nx = Math.round(rx + 3 + i * 4 + Math.sin(k * 6.3 + i) * 2);
+    const ny = Math.round(ry - 3 - k * 16);
+    g.save();
+    g.globalAlpha = radio.still ? 1 : Math.min(1, (1 - k) * 1.6);
+    const c = i % 2 ? '#9fb7ff' : '#ffd166';
+    R(g, nx, ny + 3, 2, 2, c);                     // cabeça
+    R(g, nx + 1, ny, 1, 4, c);                     // haste
+    R(g, nx + 2, ny, 1, 1, c);                     // bandeira
+    g.restore();
+  });
+}
+
+export function drawDynamic(g, world, t, roomsBusy, radio = null) {
   for (const room of world.rooms) {
     const X = room.ox * T, Y = room.oy * T;
+    drawRadio(g, X, Y, t, radio);
     // monitores: ligados quando alguém está sentado na frente
     for (const [sx, sy] of STATIONS.desk) {
       const who = world.occupant(room.id, sx, sy);
