@@ -20,6 +20,7 @@
     <span id="window" class="window"></span>
     <span id="conn" class="conn">conectando…</span>
     <div class="tools" role="group" aria-label="Visualização do mapa">
+      <button id="toggle-tasks" type="button" class="btn" hidden>Tarefas</button>
       <button id="fit" type="button" class="btn" title="Enquadrar o escritório inteiro (ou dê dois cliques no mapa)">Enquadrar</button>
       <button id="toggle-legend" type="button" class="btn toggle" aria-pressed="true" title="Mostrar ou esconder a legenda">Legenda</button>
       <button id="toggle-panel" type="button" class="btn toggle" aria-pressed="true" title="Mostrar ou esconder o painel lateral">Painel</button>
@@ -135,6 +136,19 @@
         <button type="submit" class="btn primary" id="handoff-send">Enviar</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="task-board" aria-labelledby="task-title">
+    <h2 id="task-title">Quadro de tarefas</h2>
+    <form id="task-form">
+      <label for="task-room">Sala</label><select id="task-room" required></select>
+      <label for="task-name">Título</label><input id="task-name" type="text" maxlength="100" required>
+      <label for="task-text">Tarefa</label><textarea id="task-text" maxlength="4000" required></textarea>
+      <button class="btn primary" type="submit">Adicionar à fila</button>
+    </form>
+    <p id="task-status" role="status"></p>
+    <div id="task-columns"></div>
+    <form method="dialog" class="dialog-actions"><button class="btn">Fechar</button></form>
   </dialog>
 
   <div id="toasts" aria-live="polite"></div>

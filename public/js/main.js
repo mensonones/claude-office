@@ -95,6 +95,75 @@ const panel = new Panel(document.getElementById('panel'), crew, view, {
     post(`/api/agents/${encodeURIComponent(id)}/permission`, { requestId, decision, remember }),
 });
 
+const taskBoard = document.getElementById('task-board');
+const taskToggle = document.getElementById('toggle-tasks');
+const taskStatus = document.getElementById('task-status');
+const taskRoom = document.getElementById('task-room');
+const taskForm = document.getElementById('task-form');
+let taskTimer;
+let taskSignature;
+
+taskToggle.addEventListener('click', () => {
+  taskRoom.replaceChildren(new Option('Selecione uma sala', ''));
+  for (const room of crew.rooms.values()) taskRoom.add(new Option(room.label, room.id));
+  taskStatus.textContent = '';
+  taskSignature = '';
+  taskBoard.showModal();
+  refreshTasks();
+  taskTimer = setInterval(refreshTasks, 2000);
+});
+taskBoard.addEventListener('close', () => clearInterval(taskTimer));
+
+async function refreshTasks() {
+  const result = await post('/api/tasks/list', {});
+  if (!taskBoard.open) return;
+  if (!result.ok) { taskStatus.textContent = result.error; return; }
+  const signature = JSON.stringify(result.tasks);
+  if (taskSignature === signature) return;
+  taskSignature = signature;
+  const columns = document.getElementById('task-columns');
+  columns.replaceChildren();
+  for (const [status, title] of Object.entries({ queued: 'Na fila', working: 'Em andamento', attention: 'Precisa de atenção', done: 'Concluída' })) {
+    const section = mergeEl('section', 'task-column');
+    section.append(mergeEl('h3', null, title));
+    const tasks = result.tasks.filter((task) => task.status === status);
+    if (!tasks.length) section.append(mergeEl('p', 'muted', 'Sem tarefas'));
+    for (const task of tasks) {
+      const item = mergeEl('article', 'task-card');
+      item.append(mergeEl('strong', null, task.title));
+      item.append(mergeEl('p', 'muted', crew.rooms.get(task.roomId)?.label || 'Sala indisponível'));
+      item.append(mergeEl('p', null, task.text));
+      if (task.error) item.append(mergeEl('p', 'chat-error', task.error));
+      if (status === 'attention') item.append(taskAction(task.id, 'retry', 'Recolocar na fila'));
+      if (status !== 'working') item.append(taskAction(task.id, 'remove', 'Remover'));
+      section.append(item);
+    }
+    columns.append(section);
+  }
+}
+
+function taskAction(id, action, label) {
+  return mergeButton(label, '', async () => {
+    const result = await post('/api/tasks/update', { id, action });
+    taskStatus.textContent = result.ok ? '' : result.error;
+    refreshTasks();
+  });
+}
+
+taskForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const submit = taskForm.querySelector('[type="submit"]');
+  submit.disabled = true;
+  const result = await post('/api/tasks', {
+    roomId: taskRoom.value,
+    title: document.getElementById('task-name').value,
+    text: document.getElementById('task-text').value,
+  });
+  submit.disabled = false;
+  taskStatus.textContent = result.ok ? 'Tarefa adicionada.' : result.error;
+  if (result.ok) { taskForm.reset(); refreshTasks(); }
+});
+
 const handoff = document.getElementById('agent-handoff');
 const handoffTarget = document.getElementById('handoff-target');
 const handoffError = document.getElementById('handoff-error');
@@ -957,6 +1026,7 @@ function connect() {
     switch (ev.t) {
       case 'snapshot':
         config = ev.config || config;
+        taskToggle.hidden = !config.canRun;
         connEl.textContent = config.demo ? 'demonstração ao vivo' : 'ao vivo';
         document.getElementById('window').textContent = `sessões das últimas ${config.hours}h`;
         crew.reset(ev);

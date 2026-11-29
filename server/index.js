@@ -23,6 +23,7 @@ import { handleHook } from './hooks.js';
 import { startDemo } from './demo.js';
 import { Runner, MODES } from './runner.js';
 import { GitStatus } from './gitstatus.js';
+import { Tasks } from './tasks.js';
 import { openFolder } from './open.js';
 import { roomDiff } from './git.js';
 
@@ -53,6 +54,7 @@ const CLAUDE_BIN = process.env.CLAUDE_OFFICE_CLAUDE_BIN || 'claude';
 
 let watcher = null;
 let runner = null;
+let tasks = null;
 if (DEMO) startDemo(office);
 else {
   // O runner vem antes do watcher para que agentes criados pelo mapa já nasçam controláveis.
@@ -60,6 +62,7 @@ else {
   watcher = new TranscriptWatcher(office, {
     projectsDir: PROJECTS, windowMs: HOURS * 3600_000, pinnedFile: path.join(DATA, 'rooms.json'),
   });
+  tasks = new Tasks(office, runner, DATA);
   runner.watcher = watcher;
   watcher.start();
   new GitStatus(office);
@@ -136,6 +139,12 @@ async function api(req, res, url) {
   let body;
   try { body = JSON.parse(await readBody(req, 200_000) || '{}'); } catch { return json(res, 400, { error: 'JSON inválido.' }); }
   try {
+    if (url.pathname === '/api/tasks/list') return json(res, 200, { tasks: tasks.items });
+    if (url.pathname === '/api/tasks') return json(res, 201, { task: tasks.create(body) });
+    if (url.pathname === '/api/tasks/update') {
+      tasks.update(body.id, body.action);
+      return json(res, 200, { ok: true });
+    }
     if (url.pathname === '/api/rooms') {
       return json(res, 200, { roomId: watcher.pin(body.path) });
     }

@@ -203,3 +203,13 @@ body.no-panel #toasts { right: var(--space-md); }
 .diff-add { color: var(--color-success); }
 .diff-del { color: var(--color-error); }
 .diff-untracked { overflow-wrap: anywhere; }
+
+#task-board { width: min(980px, 92vw); max-height: 88vh; padding: var(--space-md); border: var(--rule-bar) solid var(--color-ink-rule); background: var(--color-paper); color: var(--color-ink); }
+#task-board::backdrop { background: var(--color-backdrop); }
+#task-form { display: grid; gap: var(--space-xs); margin-block: var(--space-sm); }
+#task-form button { justify-self: start; }
+#task-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: var(--space-md); }
+.task-column { border-top: var(--rule-bar) solid var(--color-ink-rule); padding-block: var(--space-xs); overflow-wrap: anywhere; }
+.task-card { display: grid; gap: var(--space-2xs); padding-block: var(--space-xs); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.task-card button { justify-self: start; }
+.tools { flex-wrap: wrap; }

@@ -99,6 +99,7 @@ export class Runner {
   stop(id) {
     const run = this.runs.get(id);
     if (!run) return;
+    run.interrupted = true;
     // Pede para interromper o turno; se o processo não obedecer, encerra à força.
     this.write(run, { type: 'control_request', request_id: randomUUID(), request: { subtype: 'interrupt' } });
     clearTimeout(run.stopTimer);
@@ -178,6 +179,7 @@ export class Runner {
     child.stderr.on('data', (c) => { run.stderr = (run.stderr + c).slice(-2000); });
     child.stdin.on('error', () => { /* processo já saiu */ });
     child.on('error', (err) => {
+      this.finishTurn(run, false);
       const message = err.code === 'ENOENT'
         ? 'Não encontrei o comando "claude". Instale o Claude Code ou defina CLAUDE_OFFICE_CLAUDE_BIN.'
         : err.message;
@@ -185,6 +187,7 @@ export class Runner {
     });
     child.on('exit', (code) => {
       clearTimeout(run.stopTimer);
+      this.finishTurn(run, false);
       this.all.delete(run);
       const id = run.sessionId;
       if (id && this.runs.get(id) === run) this.runs.delete(id);
@@ -203,7 +206,17 @@ export class Runner {
     if (run.child.stdin.writable) run.child.stdin.write(`${JSON.stringify(obj)}\n`);
   }
 
-  send(run, text) {
+  finishTurn(run, ok, result) {
+    const callback = run.onTurn;
+    run.onTurn = null;
+    if (callback) callback({ ok: ok && !run.interrupted, result });
+  }
+
+  send(run, text, onTurn = null) {
+    if (!run.busy) {
+      run.onTurn = onTurn;
+      run.interrupted = false;
+    }
     this.write(run, { type: 'user', message: { role: 'user', content: text } });
     run.busy = true;
     run.lastActive = Date.now();
@@ -277,6 +290,7 @@ export class Runner {
         this.office.act(id, { kind: 'error', text: clip(o.result, 300) });
       }
       this.office.setStatus(id, 'idle');
+      this.finishTurn(run, o.subtype === 'success' && !o.is_error, o.result);
     }
   }
 
