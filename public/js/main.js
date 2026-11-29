@@ -5,6 +5,7 @@ import { Panel, STATUS, gitSummary } from './ui.js';
 import { View } from './view.js';
 import { loadSprites } from './sprites.js';
 import { setupReplay } from './replay.js';
+import { setupRadio } from './radio.js';
 import { lightAt, setupAmbience } from './ambience.js';
 
 const canvas = document.getElementById('view');
@@ -1114,7 +1115,8 @@ function connect() {
   };
 }
 // Carrega os sprites antes de conectar, para os personagens já nascerem com o visual certo.
-setupAmbience(document.getElementById('office-sound'), document.getElementById('office-light'), document.getElementById('office-volume'));
+setupAmbience(document.getElementById('office-light'));
+setupRadio();
 loadSprites().finally(() => {
   staticLayer = buildStatic(world);
   connect();

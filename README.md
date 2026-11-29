@@ -38,7 +38,7 @@ A legenda associa as estações às ações. A estante indica leitura, a mesa in
 
 ### Ambiente e linha do tempo
 
-Cada repositório recebe uma paleta compartilhada pelas suas salas. O escritório muda de luz conforme o relógio local. Use **Som** e o controle de volume para ativar um ruído ambiente discreto, desligado ao abrir a página.
+Cada repositório recebe uma paleta compartilhada pelas suas salas. O escritório muda de luz conforme o relógio local. Use **Rádio** para tocar Hotmix LoFi, ChillSynth FM ou um stream de áudio HTTPS próprio. A rádio conecta ao selecionar uma estação. A estação e o volume ficam salvos no navegador. Use **Tocar** para ouvir a estação salva ao abrir a página ou reconectar depois de parar. A rádio continua tocando ao fechar o painel ou trocar de aba.
 
 **Linha do tempo** registra a posição e a atividade dos agentes a cada cinco segundos, por até oito horas enquanto a aba fica aberta. Arraste o cursor para escolher um momento ou reproduza em 30×, 120× ou 300×. A gravação fica em memória e é descartada ao recarregar a página.
 

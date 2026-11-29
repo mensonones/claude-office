@@ -22,8 +22,7 @@
     <span id="office-light" class="window" aria-label="Período do dia"></span>
     <div class="tools" role="group" aria-label="Visualização do mapa">
       <button id="toggle-tasks" type="button" class="btn" hidden>Tarefas</button>
-      <button id="office-sound" type="button" class="btn toggle" aria-pressed="false" title="Ligar o som ambiente">Som</button>
-      <input id="office-volume" type="range" min="0" max="100" aria-label="Volume ambiente">
+      <button id="office-sound" type="button" class="btn" aria-haspopup="dialog">Rádio</button>
       <button id="replay-open" type="button" class="btn">Linha do tempo</button>
       <button id="fit" type="button" class="btn" title="Enquadrar o escritório inteiro (ou dê dois cliques no mapa)">Enquadrar</button>
       <button id="toggle-legend" type="button" class="btn toggle" aria-pressed="true" title="Mostrar ou esconder a legenda">Legenda</button>
@@ -175,6 +174,21 @@
     <p class="dialog-room" id="replay-status"></p>
     <ul id="replay-agents" aria-label="Posições dos agentes"></ul>
     <form method="dialog" class="dialog-actions"><button class="btn">Voltar ao vivo</button></form>
+  </dialog>
+
+  <dialog id="office-radio" aria-labelledby="radio-title">
+    <h2 id="radio-title">Rádio do escritório</h2>
+    <label for="radio-station">Estação</label>
+    <select id="radio-station"></select>
+    <label id="radio-custom-label" for="radio-custom" hidden>Link direto HTTPS</label>
+    <input id="radio-custom" type="url" placeholder="https://…" hidden>
+    <label for="office-volume">Volume</label>
+    <input id="office-volume" type="range" min="0" max="100">
+    <p id="radio-status" class="dialog-room" role="status"></p>
+    <form method="dialog" class="dialog-actions">
+      <button type="button" id="radio-play" class="btn primary">Tocar</button>
+      <button class="btn">Fechar</button>
+    </form>
   </dialog>
 
   <div id="toasts" aria-live="polite"></div>
