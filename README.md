@@ -6,7 +6,7 @@ O Claude Office roda localmente com Node.js e Canvas 2D, sem dependências npm. 
 
 ## Início rápido
 
-Você precisa de **Node.js 20+** e um navegador. Use **Git** para criar e juntar worktrees. Para iniciar agentes pelo mapa, instale o **Claude Code CLI** e faça login nele.
+Você precisa de **Node.js 24** e um navegador. Use **Git** para criar e juntar worktrees. Para iniciar agentes pelo mapa, instale o **Claude Code CLI** e faça login nele.
 
 ```sh
 git clone https://github.com/mensonones/claude-office.git
