@@ -7,7 +7,8 @@
 //   POST /api/agents/:id/stop       interrompe o turno atual
 //   POST /api/agents/:id/permission responde a um pedido de permissão (allow/deny)
 //   POST /api/agents/:id/fork       continua uma sessão do app/terminal como cópia (--fork-session)
-//   POST /api/rooms/open            abre a sala no VS Code ({app:'code'}) ou no gerenciador de arquivos
+//   POST /api/folders               pastas e worktrees que o Claude Code conhece (para escolher salas)
+//   POST /api/rooms/open           abre a sala no VS Code ({app:'code'}) ou no gerenciador de arquivos
 //   POST /api/worktrees             cria worktree (sala nova) e, se vier tarefa, um agente nela
 //   POST /api/worktrees/remove      remove uma worktree limpa
 //   POST /api/worktrees/merge-preview  o que entraria na branch principal
@@ -29,6 +30,7 @@ import { Tasks } from './tasks.js';
 import { Dependencies } from './dependencies.js';
 import { resolvedRooms, simulate, verifyCommit, version } from './integration.js';
 import { openFolder } from './open.js';
+import { FolderCatalog } from './catalog.js';
 import { deliveryBase, roomDiff, testedDiff } from './git.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -61,6 +63,7 @@ let runner = null;
 let tasks = null;
 let collaboration = null;
 let dependencies = null;
+let catalog = null;
 let checkRunning = false;
 
 async function runOfficeCheck(fn) {
@@ -83,6 +86,7 @@ else {
   tasks = new Tasks(office, runner, DATA, dependencies);
   runner.watcher = watcher;
   watcher.start();
+  catalog = new FolderCatalog({ projectsDir: PROJECTS });
   new GitStatus(office);
   new RoomStacks(office);
 }
@@ -236,6 +240,7 @@ async function api(req, res, url) {
       tasks.update(body.id, body.action);
       return json(res, 200, { ok: true });
     }
+    if (url.pathname === '/api/folders') return json(res, 200, { folders: await catalog.list() });
     if (url.pathname === '/api/rooms') {
       return json(res, 200, { roomId: watcher.pin(body.path) });
     }

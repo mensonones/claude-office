@@ -68,7 +68,7 @@ export class Panel {
     this.root = root;
     this.crew = crew;
     this.view = view;
-    // onSelect, onFollow, onFocusRoom, onNewAgent, onPin, onUnpin, onSend, onStop, getConfig
+    // onSelect, onFollow, onFocusRoom, onNewAgent, onPin, onUnpin, onListFolders, onSend, onStop, getConfig
     Object.assign(this, actions);
     this.selected = null;
     this.follow = false;
@@ -87,12 +87,18 @@ export class Panel {
     this.filterSummary.append(el('span', 'filter-title', 'Salas'), this.filterCount);
     this.filterBody = el('div', 'filter-body');
     this.filterList = el('div', 'filter-list');
-    this.filterBody.append(this.filterList);
+    this.known = el('section', 'known');
+    this.known.setAttribute('aria-labelledby', 'known-title');
+    this.folders = null; // pastas que o Claude Code conhece (carregadas quando a seção abre)
+    this.knownAll = false;
+    this.filterBody.append(this.filterList, this.known);
     this.filters.append(this.filterSummary, this.filterBody);
     // aberta na primeira visita; depois lembra o que a pessoa escolheu
     this.filters.open = localStorage.getItem('claude-office:filters-open') !== '0';
-    this.filters.addEventListener('toggle', () =>
-      localStorage.setItem('claude-office:filters-open', this.filters.open ? '1' : '0'));
+    this.filters.addEventListener('toggle', () => {
+      localStorage.setItem('claude-office:filters-open', this.filters.open ? '1' : '0');
+      if (this.filters.open) { this.foldersError = null; this.loadFolders(); }
+    });
     root.append(this.detail, this.filters, this.roster);
   }
 
@@ -204,8 +210,74 @@ export class Panel {
     }
     if (!all.length) frag.append(el('p', 'empty', 'Nenhuma sala ainda.'));
     this.filterList.replaceChildren(frag);
+    this.renderKnown(all);
     const form = this.pinForm();
     if (this.getConfig().canRun && !form.isConnected) this.filterBody.append(form);
+  }
+
+  // Busca no servidor as pastas e worktrees que o Claude Code conhece (o servidor guarda por 30 s).
+  async loadFolders() {
+    if (!this.getConfig().canRun || this.loadingFolders) return;
+    this.loadingFolders = true;
+    const res = await this.onListFolders();
+    this.loadingFolders = false;
+    this.foldersError = res.ok ? null : res.error;
+    if (res.ok) this.folders = res.folders || [];
+    this.renderFilters();
+  }
+
+  // Pastas conhecidas que ainda não são salas: um clique em "Mostrar" fixa a pasta no mapa.
+  renderKnown(rooms) {
+    if (!this.getConfig().canRun) { this.known.hidden = true; return; }
+    this.known.hidden = false;
+    if (!this.folders) {
+      // sem nova tentativa automática depois de um erro: tenta de novo quando a seção reabrir
+      if (this.filters.open && !this.foldersError) this.loadFolders();
+      this.known.replaceChildren(el('p', 'known-note', this.foldersError
+        ? `Não consegui listar as pastas do Claude Code: ${this.foldersError}`
+        : 'Procurando as pastas do Claude Code…'));
+      return;
+    }
+    const keyOf = (p) => String(p).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+    const have = new Set(rooms.map((r) => keyOf(r.path)));
+    const list = this.folders.filter((f) => !have.has(keyOf(f.path)));
+    const title = el('h3', 'known-title', 'Outras pastas do Claude Code');
+    title.id = 'known-title';
+    const frag = document.createDocumentFragment();
+    frag.append(title);
+    if (!list.length) {
+      frag.append(el('p', 'known-note', 'Todas as pastas e worktrees em que o Claude Code já rodou estão na lista acima.'));
+      this.known.replaceChildren(frag);
+      return;
+    }
+    const LIMIT = 8;
+    for (const f of this.knownAll ? list : list.slice(0, LIMIT)) {
+      const row = el('div', 'f-room known-row');
+      const name = el('span', 'f-name', f.isWorktree ? `${f.repo} / ⎇ ${f.label}` : f.label);
+      name.title = f.path;
+      row.append(name);
+      if (f.branch) row.append(el('span', 'known-branch', f.branch));
+      const show = el('button', 'f-auto', 'Mostrar');
+      show.type = 'button';
+      show.setAttribute('aria-label', `Mostrar ${f.label} no mapa`);
+      show.title = `Fixar esta pasta como sala no mapa\n${f.path}`;
+      const error = el('p', 'chat-error known-error');
+      error.setAttribute('role', 'status');
+      show.addEventListener('click', async () => {
+        show.disabled = true;
+        const res = await this.onPin(f.path);
+        if (!res.ok) { show.disabled = false; error.textContent = res.error; }
+      });
+      row.append(show);
+      frag.append(row, error);
+    }
+    if (list.length > LIMIT) {
+      const more = el('button', 'f-auto known-more', this.knownAll ? 'Ver menos' : `Ver todas (${list.length})`);
+      more.type = 'button';
+      more.addEventListener('click', () => { this.knownAll = !this.knownAll; this.renderFilters(); });
+      frag.append(more);
+    }
+    this.known.replaceChildren(frag);
   }
 
   // Formulário para fixar uma pasta como sala (criado uma vez, para não perder o texto digitado).

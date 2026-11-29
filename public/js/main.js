@@ -104,6 +104,7 @@ const panel = new Panel(document.getElementById('panel'), crew, view, {
     return res;
   },
   onUnpin: (roomId) => post('/api/rooms/unpin', { roomId }),
+  onListFolders: () => post('/api/folders', {}),
   onSend: (id, text) => post(`/api/agents/${encodeURIComponent(id)}/message`, { text }),
   onStop: (id) => post(`/api/agents/${encodeURIComponent(id)}/stop`, {}),
   onFork: async (id, text, mode) => {
