@@ -41,6 +41,11 @@ export function buildStatic(world) {
   const g = c.getContext('2d');
   for (let y = 0; y < world.h; y++) {
     for (let x = 0; x < world.w; x++) {
+      if (sprites.ready) {
+        // piso de concreto liso do RPG Urban Pack (centro do conjunto 3×3)
+        tile(g, 'urban', 9, 1, x * T, y * T);
+        continue;
+      }
       R(g, x * T, y * T, T, T, (x + y) & 1 ? '#a4a9b1' : '#9ea3ab');
       R(g, x * T, y * T, T, 1, '#8f949c');
       R(g, x * T, y * T, 1, T, '#8f949c');
@@ -52,6 +57,14 @@ export function buildStatic(world) {
 }
 
 function drawElevator(g, x, y) {
+  if (sprites.ready) {
+    // porta dupla branca como elevador e a caixa de correio ao lado (RPG Urban Pack)
+    R(g, x - 2, y, 2 * T + 4, T, '#4b505e');
+    tile(g, 'urban', 15, 10, x, y);
+    tile(g, 'urban', 15, 10, x + T, y);
+    tile(g, 'urban', 8, 11, x + 2 * T, y);
+    return;
+  }
   R(g, x - 2, y, 2 * T + 4, T, '#4b505e');
   R(g, x, y + 2, 2 * T, T - 2, '#c7ccd4');
   R(g, x + T - 1, y + 2, 2, T - 2, '#8e949e');
@@ -117,8 +130,8 @@ function drawRoom(g, room) {
     // quadro na parede, entre o quadro branco e a janela
     tile(g, 'indoor', [19, 20, 21][hash(room.id) % 3], 12, X + 9 * T + 2, Y + 2, { w: 12, h: 12 });
   }
-  drawRug(g, X + 2 * T, Y + 7 * T);
-  drawCouchSeat(g, X + T, Y + 7 * T);
+  drawRug(g, X + 2 * T, Y + 7 * T, room);
+  drawCouchSeat(g, X + T, Y + 7 * T, room);
   drawCoffee(g, X + 5 * T, Y + 10 * T);
   drawPlant(g, X + T, Y + 5 * T);
   drawPlant(g, X + 16 * T, Y + 10 * T);
@@ -150,6 +163,11 @@ function drawBoard(g, x, y, r) {
 }
 
 function drawWindow(g, x, y) {
+  if (sprites.ready) {
+    // vitrine de 4 tiles na parede de cima (RPG Urban Pack): ponta, meio, meio, ponta
+    [8, 9, 9, 10].forEach((tx, i) => tile(g, 'urban', tx, 13, x + i * T, y));
+    return;
+  }
   R(g, x + 2, y + 1, 4 * T - 4, T - 2, '#e6e1d3');
   R(g, x + 4, y + 3, 4 * T - 8, T - 6, '#8ecae6');
   R(g, x + 4, y + 3, 4 * T - 8, 3, '#bde0fe');
@@ -225,7 +243,13 @@ function drawMug(g, x, y) {
 }
 
 // Sofá encostado na parede esquerda, de frente para a sala (3 lugares na vertical).
-function drawCouchSeat(g, x, y) {
+function drawCouchSeat(g, x, y, room) {
+  if (sprites.ready) {
+    // sofá de 3 lugares na vertical, encosto à esquerda (Roguelike Indoors): laranja ou verde
+    const top = hash(room?.id || '') & 1 ? 15 : 11;
+    for (let i = 0; i < 3; i++) tile(g, 'indoor', 25, top + i, x, y + i * T);
+    return;
+  }
   R(g, x, y - 2, 5, 3 * T + 2, '#8a3731');
   R(g, x + 5, y, 10, 3 * T, '#b5524a');
   R(g, x + 6, y + 1, 8, 3 * T - 2, '#c9655c');
@@ -233,19 +257,27 @@ function drawCouchSeat(g, x, y) {
   R(g, x, y - 4, 15, 4, '#8a3731');
 }
 
-function drawRug(g, x, y) {
+function drawRug(g, x, y, room) {
+  if (sprites.ready) {
+    // tapete estampado de 3 tiles na frente do sofá (Roguelike Indoors), um por sala
+    const row = 14 + (hash(`${room?.id || ''}:rug`) % 4);
+    for (let i = 0; i < 3; i++) tile(g, 'indoor', 16 + i, row, x + i * T, y + T);
+    return;
+  }
   R(g, x + 2, y + 2, 2 * T - 4, 3 * T - 4, '#6d597a');
   R(g, x + 4, y + 4, 2 * T - 8, 3 * T - 8, '#7f6a8c');
 }
 
 // Braço de baixo do sofá, desenhado por cima de quem está sentado.
 export function drawCouchFront(g, room) {
+  if (sprites.ready) return; // o sprite do sofá já tem o braço; quem senta fica por cima
   const x = (room.ox + 1) * T, y = (room.oy + 10) * T;
   R(g, x, y - 3, 15, 4, '#8a3731');
   R(g, x, y - 3, 15, 1, '#a3463f');
 }
 
 function drawCoffee(g, x, y) {
+  if (sprites.ready) { tile(g, 'urban', 12, 10, x, y); return; } // máquina de bebidas (RPG Urban Pack)
   R(g, x + 3, y - 5, 10, 18, '#5c6370');
   R(g, x + 4, y - 4, 8, 5, '#2d3139');
   R(g, x + 10, y - 3, 1, 1, '#e63946');

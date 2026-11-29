@@ -190,4 +190,9 @@ Com o escritório parado, a atualização dos personagens acompanha o ritmo de d
 
 ## Créditos
 
-Os personagens são do [RPG Urban Pack](https://kenney.nl/assets/rpg-urban-pack) e parte dos móveis vem do [Roguelike Indoors](https://kenney.nl/assets/roguelike-indoors), ambos da Kenney e licenciados em CC0. As licenças acompanham as imagens em [`public/assets/kenney/`](public/assets/kenney/). O restante da arte e a reserva para falhas de carregamento são desenhados em Canvas.
+A arte vem de dois pacotes da Kenney, ambos licenciados em CC0. As licenças acompanham as imagens em [`public/assets/kenney/`](public/assets/kenney/).
+
+- [RPG Urban Pack](https://kenney.nl/assets/rpg-urban-pack): os personagens, o piso de concreto do corredor, o elevador (porta dupla), a caixa de correio, a vitrine das salas e a máquina de bebidas.
+- [Roguelike Indoors](https://kenney.nl/assets/roguelike-indoors): mesas, cadeiras, mesa de reunião, plantas, quadros, o sofá e o tapete.
+
+Continua desenhado em Canvas o que não existe em pacote CC0 nesse estilo: monitores, teclado, rack de servidores, quadro branco, estante de livros, radinho, papéis, caneca e o envelope. Também são desenhados os pisos e as paredes das salas, que carregam a paleta de cada repositório. A mesma arte em Canvas serve de reserva se as imagens não carregarem.

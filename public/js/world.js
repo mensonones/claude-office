@@ -71,7 +71,7 @@ export class World {
       for (let y = 0; y < RH; y++) { block(r.ox, r.oy + y); block(r.ox + RW - 1, r.oy + y); }
       for (const [x, y] of BLOCKED) block(r.ox + x, r.oy + y);
     }
-    block(1, 0); block(2, 0); // elevador
+    block(1, 0); block(2, 0); block(3, 0); // elevador e caixa de correio
     this.lobby = { x: 1, y: 1 };
     this.claims.clear();
   }
