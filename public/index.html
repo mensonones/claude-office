@@ -19,8 +19,11 @@
     <div id="usage" class="usage" hidden></div>
     <span id="window" class="window"></span>
     <span id="conn" class="conn">conectando…</span>
+    <span id="office-light" class="window" aria-label="Período do dia"></span>
     <div class="tools" role="group" aria-label="Visualização do mapa">
       <button id="toggle-tasks" type="button" class="btn" hidden>Tarefas</button>
+      <button id="office-sound" type="button" class="btn toggle" aria-pressed="false" title="Ligar o som ambiente">Som</button>
+      <input id="office-volume" type="range" min="0" max="100" aria-label="Volume ambiente">
       <button id="fit" type="button" class="btn" title="Enquadrar o escritório inteiro (ou dê dois cliques no mapa)">Enquadrar</button>
       <button id="toggle-legend" type="button" class="btn toggle" aria-pressed="true" title="Mostrar ou esconder a legenda">Legenda</button>
       <button id="toggle-panel" type="button" class="btn toggle" aria-pressed="true" title="Mostrar ou esconder o painel lateral">Painel</button>

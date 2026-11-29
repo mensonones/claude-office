@@ -214,3 +214,5 @@ body.no-panel #toasts { right: var(--space-md); }
 .task-review-text { white-space: pre-wrap; }
 .task-card button { justify-self: start; }
 .tools { flex-wrap: wrap; }
+
+#office-volume { width: 64px; accent-color: var(--color-accent); }

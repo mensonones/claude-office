@@ -4,6 +4,7 @@ import { Crew } from './crew.js';
 import { Panel, STATUS, gitSummary } from './ui.js';
 import { View } from './view.js';
 import { loadSprites } from './sprites.js';
+import { lightAt, setupAmbience } from './ambience.js';
 
 const canvas = document.getElementById('view');
 const ctx = canvas.getContext('2d');
@@ -954,6 +955,14 @@ function frame(now) {
   for (const room of world.rooms) drawCouchFront(ctx, room);
   for (const p of crew.particles) drawEnvelope(ctx, p);
 
+  const light = lightAt();
+  ctx.save();
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.globalAlpha = light.strength;
+  ctx.fillStyle = light.tint;
+  if (world.rooms.length) ctx.fillRect(0, 0, world.w * T, world.h * T);
+  ctx.restore();
+
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawOverlay(t);
   requestAnimationFrame(frame);
@@ -1101,6 +1110,7 @@ function connect() {
   };
 }
 // Carrega os sprites antes de conectar, para os personagens já nascerem com o visual certo.
+setupAmbience(document.getElementById('office-sound'), document.getElementById('office-light'), document.getElementById('office-volume'));
 loadSprites().finally(() => {
   staticLayer = buildStatic(world);
   connect();
