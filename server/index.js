@@ -1,0 +1,195 @@
+// Servidor local do Claude Office.
+//   GET  /         interface 2D (public/)
+//   GET  /events   fluxo SSE com snapshot + eventos ao vivo
+//   POST /hook     recebe eventos dos hooks do Claude Code (opcional)
+//   POST /api/agents                inicia um agente numa sala
+//   POST /api/agents/:id/message    manda mensagem (retoma a sessão se o processo fechou)
+//   POST /api/agents/:id/stop       interrompe o turno atual
+import http from 'node:http';
+import fsp from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Office } from './office.js';
+import { TranscriptWatcher } from './transcripts.js';
+import { handleHook } from './hooks.js';
+import { startDemo } from './demo.js';
+import { Runner, MODES } from './runner.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PUBLIC = path.resolve(__dirname, '..', 'public');
+
+const args = process.argv.slice(2);
+const flag = (n) => args.includes(`--${n}`);
+const opt = (n, d) => {
+  const i = args.indexOf(`--${n}`);
+  return i >= 0 && args[i + 1] ? args[i + 1] : d;
+};
+
+const PORT = Number(opt('port', process.env.CLAUDE_OFFICE_PORT || 4317));
+const HOURS = Number(opt('hours', process.env.CLAUDE_OFFICE_HOURS || 3));
+const PROJECTS = opt('projects', process.env.CLAUDE_OFFICE_PROJECTS || path.join(os.homedir(), '.claude', 'projects'));
+const DEMO = flag('demo');
+
+const office = new Office();
+const clients = new Set();
+office.on('event', (ev) => {
+  const data = `data: ${JSON.stringify(ev)}\n\n`;
+  for (const res of clients) res.write(data);
+});
+
+const DATA = opt('data', process.env.CLAUDE_OFFICE_DATA || path.resolve(__dirname, '..', 'data'));
+const CLAUDE_BIN = process.env.CLAUDE_OFFICE_CLAUDE_BIN || 'claude';
+
+let watcher = null;
+let runner = null;
+if (DEMO) startDemo(office);
+else {
+  // O runner vem antes do watcher para que agentes criados pelo mapa já nasçam controláveis.
+  runner = new Runner(office, { bin: CLAUDE_BIN, dataDir: DATA });
+  watcher = new TranscriptWatcher(office, {
+    projectsDir: PROJECTS, windowMs: HOURS * 3600_000, pinnedFile: path.join(DATA, 'rooms.json'),
+  });
+  runner.watcher = watcher;
+  watcher.start();
+}
+
+setInterval(() => {
+  for (const res of clients) res.write(': ping\n\n');
+}, 15_000);
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+};
+
+// Só aceita acessos pelo próprio computador (protege contra DNS rebinding).
+const ALLOWED_HOSTS = new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`, `[::1]:${PORT}`]);
+
+function end(res, code, body = '') {
+  res.writeHead(code, { 'content-type': 'text/plain; charset=utf-8' });
+  res.end(body);
+}
+
+async function serveStatic(res, pathname) {
+  let rel;
+  try { rel = decodeURIComponent(pathname); } catch { return end(res, 400); }
+  if (rel === '/') rel = '/index.html';
+  const file = path.resolve(PUBLIC, `.${rel}`);
+  if (!file.startsWith(PUBLIC + path.sep)) return end(res, 403);
+  try {
+    const data = await fsp.readFile(file);
+    res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache' });
+    res.end(data);
+  } catch {
+    end(res, 404, 'não encontrado');
+  }
+}
+
+function readBody(req, limit = 1_000_000) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > limit) { reject(new Error('too large')); req.destroy(); }
+      else chunks.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+function json(res, code, obj) {
+  res.writeHead(code, { 'content-type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify(obj));
+}
+
+// POSTs que mexem em agentes: só JSON (força preflight em pedidos de outros sites) e,
+// se o navegador mandar Origin, só a nossa própria página.
+function postGuard(req) {
+  if (!String(req.headers['content-type'] || '').startsWith('application/json')) return 415;
+  const origin = req.headers.origin;
+  if (origin && !ALLOWED_HOSTS.has(origin.replace(/^https?:\/\//, ''))) return 403;
+  return 0;
+}
+
+async function api(req, res, url) {
+  if (!runner) return json(res, 409, { error: 'O modo demonstração não inicia agentes nem fixa salas.' });
+  const bad = postGuard(req);
+  if (bad) return end(res, bad);
+  let body;
+  try { body = JSON.parse(await readBody(req, 200_000) || '{}'); } catch { return json(res, 400, { error: 'JSON inválido.' }); }
+  try {
+    if (url.pathname === '/api/rooms') {
+      return json(res, 200, { roomId: watcher.pin(body.path) });
+    }
+    if (url.pathname === '/api/rooms/unpin') {
+      watcher.unpin(String(body.roomId || ''));
+      return json(res, 200, { ok: true });
+    }
+    if (url.pathname === '/api/agents') {
+      const tempId = runner.start({ roomId: body.roomId, prompt: body.prompt, mode: body.mode, name: body.name });
+      return json(res, 202, { tempId });
+    }
+    const m = url.pathname.match(/^\/api\/agents\/([\w-]+)\/(message|stop)$/);
+    if (!m) return json(res, 404, { error: 'Rota desconhecida.' });
+    if (m[2] === 'message') runner.message(m[1], body.text);
+    else runner.stop(m[1]);
+    return json(res, 202, { ok: true });
+  } catch (err) {
+    return json(res, 400, { error: err.message });
+  }
+}
+
+const server = http.createServer(async (req, res) => {
+  if (!ALLOWED_HOSTS.has(req.headers.host)) return end(res, 403, 'host não permitido');
+  const url = new URL(req.url, 'http://localhost');
+
+  if (req.method === 'POST' && url.pathname.startsWith('/api/')) return api(req, res, url);
+
+  if (req.method === 'GET' && url.pathname === '/events') {
+    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
+    res.write('retry: 2000\n\n');
+    const config = { hours: HOURS, demo: DEMO, canRun: !!runner, modes: MODES };
+    res.write(`data: ${JSON.stringify({ t: 'snapshot', config, ...office.snapshot() })}\n\n`);
+    clients.add(res);
+    req.on('close', () => clients.delete(res));
+    return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/state') {
+    res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
+    return res.end(JSON.stringify(office.snapshot(), null, 2));
+  }
+
+  if (req.method === 'POST' && url.pathname === '/hook') {
+    // Exigir JSON impede que páginas de outros sites postem aqui sem preflight.
+    if (!String(req.headers['content-type'] || '').startsWith('application/json')) return end(res, 415);
+    try {
+      const payload = JSON.parse(await readBody(req));
+      if (payload && typeof payload === 'object') handleHook(office, payload, watcher);
+      return end(res, 204);
+    } catch {
+      return end(res, 400);
+    }
+  }
+
+  if (req.method === 'GET') return serveStatic(res, url.pathname);
+  end(res, 405);
+});
+
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') console.error(`A porta ${PORT} já está em uso. Use --port <n>.`);
+  else console.error(err);
+  process.exit(1);
+});
+
+server.listen(PORT, '127.0.0.1', () => {
+  console.log(`Claude Office em http://localhost:${PORT}`);
+  console.log(DEMO ? 'Modo demonstração (agentes falsos).' : `Lendo ${PROJECTS} (sessões das últimas ${HOURS}h).`);
+});

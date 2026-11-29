@@ -1,0 +1,246 @@
+// Agentes do próprio mapa: o servidor roda o `claude` instalado em modo não interativo
+// (`claude -p` com stream-json), numa sala (worktree), e conversa com ele pelo stdin.
+//
+// O que aparece no mapa (ferramentas, falas) continua vindo do transcript, como em qualquer
+// sessão. Daqui saem só o controle (iniciar, mensagem, parar) e o texto ao vivo (tokens).
+import { spawn, execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+
+export const MODES = ['acceptEdits', 'auto', 'plan', 'default'];
+const IDLE_CLOSE_MS = 15 * 60_000;
+const TYPING_THROTTLE_MS = 120;
+const STOP_GRACE_MS = 4000;
+
+const clip = (s, n) => {
+  s = String(s ?? '').replace(/\s+/g, ' ').trim();
+  return s.length > n ? `${s.slice(0, n - 1)}…` : s;
+};
+
+// Variáveis que um processo herda quando o servidor é aberto de dentro de uma sessão do
+// Claude (app desktop, terminal). Passadas adiante, fariam o agente novo achar que é filho
+// daquela sessão. Quem abre o servidor num terminal comum não tem nenhuma delas.
+function cleanEnv() {
+  const env = { ...process.env };
+  const inherited = env.CLAUDECODE || env.CLAUDE_CODE_CHILD_SESSION;
+  for (const k of Object.keys(env)) {
+    if (/^(CLAUDECODE|CLAUDE_CODE_.+|CLAUDE_PID|CLAUDE_EFFORT|CLAUDE_AGENT_SDK_.+|CLAUDE_PREVIEW_.+)$/.test(k)) delete env[k];
+  }
+  if (inherited) delete env.ANTHROPIC_BASE_URL;
+  return env;
+}
+
+export class Runner {
+  constructor(office, { bin = 'claude', dataDir, watcher = null }) {
+    this.office = office;
+    // Script de teste com caminho relativo: resolve agora, porque o agente roda na pasta da sala.
+    this.bin = bin.endsWith('.js') ? path.resolve(bin) : bin;
+    this.watcher = watcher;
+    this.file = path.join(dataDir, 'managed.json');
+    this.runs = new Map(); // sessionId -> run
+    this.all = new Set(); // todos os processos vivos, inclusive os que ainda não informaram a sessão
+    this.saved = { sessions: {} };
+    try { this.saved = JSON.parse(fs.readFileSync(this.file, 'utf8')); } catch { /* primeira vez */ }
+    this.saved.sessions ??= {};
+    office.controlFor = (id) => this.controlOf(id);
+    office.turnOver = (id) => { const run = this.runs.get(id); return !!run && !run.busy; };
+    office.nameFor = (id) => this.saved.sessions[id]?.name || null; // sessões -p não têm título
+    setInterval(() => this.closeIdle(), 60_000).unref();
+    for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { this.shutdown(); process.exit(0); });
+    process.on('exit', () => this.shutdown());
+  }
+
+  controlOf(id) {
+    if (this.runs.has(id)) return 'live';
+    return this.saved.sessions[id] ? 'resumable' : null;
+  }
+
+  save() {
+    fs.mkdirSync(path.dirname(this.file), { recursive: true });
+    fs.writeFileSync(this.file, JSON.stringify(this.saved, null, 2));
+  }
+
+  // ---- ações vindas do mapa ----
+
+  start({ roomId, prompt, mode = 'acceptEdits', name }) {
+    const room = this.office.rooms.get(roomId);
+    if (!room) throw new Error('Sala não encontrada.');
+    if (!fs.existsSync(room.path)) throw new Error(`A pasta da sala não existe mais: ${room.path}`);
+    if (!MODES.includes(mode)) throw new Error('Modo de permissão inválido.');
+    const text = String(prompt ?? '').trim();
+    if (!text) throw new Error('Escreva o que o agente deve fazer.');
+    const run = this.spawnRun({ cwd: room.path, roomId: room.id, mode, name: clip(name || text, 50) });
+    this.send(run, text);
+    return run.tempId;
+  }
+
+  message(id, text) {
+    text = String(text ?? '').trim();
+    if (!text) throw new Error('Mensagem vazia.');
+    let run = this.runs.get(id);
+    if (!run) {
+      const saved = this.saved.sessions[id];
+      if (!saved) throw new Error('Esta sessão não foi iniciada pelo mapa. Responda a ela no app ou no terminal onde ela está aberta.');
+      if (!fs.existsSync(saved.cwd)) throw new Error(`A pasta da sessão não existe mais: ${saved.cwd}`);
+      run = this.spawnRun({ cwd: saved.cwd, roomId: saved.roomId, mode: saved.mode, name: saved.name, resume: id });
+    }
+    this.send(run, text);
+  }
+
+  stop(id) {
+    const run = this.runs.get(id);
+    if (!run) return;
+    // Pede para interromper o turno; se o processo não obedecer, encerra à força.
+    this.write(run, { type: 'control_request', request_id: randomUUID(), request: { subtype: 'interrupt' } });
+    clearTimeout(run.stopTimer);
+    run.stopTimer = setTimeout(() => { if (run.busy) this.kill(run); }, STOP_GRACE_MS);
+  }
+
+  // ---- processos ----
+
+  spawnRun({ cwd, roomId, mode, name, resume = null }) {
+    const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose',
+      '--include-partial-messages', '--permission-mode', mode];
+    if (resume) args.push('--resume', resume);
+    // Para testes: CLAUDE_OFFICE_CLAUDE_BIN pode apontar para um script .js (roda com o node).
+    const [cmd, cmdArgs] = this.bin.endsWith('.js') ? [process.execPath, [this.bin, ...args]] : [this.bin, args];
+    const child = spawn(cmd, cmdArgs, { cwd, env: cleanEnv(), windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+    const run = {
+      tempId: randomUUID(), child, cwd, roomId, mode, name, sessionId: resume,
+      busy: false, pending: '', stderr: '', lastActive: Date.now(), typing: null, typingTimer: null,
+    };
+    this.all.add(run);
+    if (resume) {
+      this.runs.set(resume, run);
+      this.office.upsertAgent(resume, { control: 'live' });
+    }
+
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (chunk) => {
+      run.pending += chunk;
+      let nl;
+      while ((nl = run.pending.indexOf('\n')) >= 0) {
+        const line = run.pending.slice(0, nl).trim();
+        run.pending = run.pending.slice(nl + 1);
+        if (!line) continue;
+        let o;
+        try { o = JSON.parse(line); } catch { continue; }
+        try { this.onEvent(run, o); } catch (err) { console.error('[runner]', err.message); }
+      }
+    });
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (c) => { run.stderr = (run.stderr + c).slice(-2000); });
+    child.stdin.on('error', () => { /* processo já saiu */ });
+    child.on('error', (err) => {
+      const message = err.code === 'ENOENT'
+        ? 'Não encontrei o comando "claude". Instale o Claude Code ou defina CLAUDE_OFFICE_CLAUDE_BIN.'
+        : err.message;
+      this.office.send({ t: 'run-error', tempId: run.tempId, agentId: run.sessionId, message });
+    });
+    child.on('exit', (code) => {
+      clearTimeout(run.stopTimer);
+      this.all.delete(run);
+      const id = run.sessionId;
+      if (id && this.runs.get(id) === run) this.runs.delete(id);
+      if (id) {
+        this.office.upsertAgent(id, { control: this.controlOf(id) });
+        if (run.busy) this.office.setStatus(id, 'idle');
+      } else if (code !== 0) {
+        this.office.send({ t: 'run-error', tempId: run.tempId, message: clip(run.stderr, 400) || `O claude saiu com código ${code}.` });
+      }
+    });
+    return run;
+  }
+
+  write(run, obj) {
+    if (run.child.stdin.writable) run.child.stdin.write(`${JSON.stringify(obj)}\n`);
+  }
+
+  send(run, text) {
+    this.write(run, { type: 'user', message: { role: 'user', content: text } });
+    run.busy = true;
+    run.lastActive = Date.now();
+    if (run.sessionId) this.office.setStatus(run.sessionId, 'working');
+  }
+
+  onEvent(run, o) {
+    if (o.type === 'system' && o.subtype === 'init' && o.session_id) {
+      const id = o.session_id;
+      const first = !run.sessionId;
+      run.sessionId = id;
+      this.runs.set(id, run);
+      if (!this.saved.sessions[id]) {
+        this.saved.sessions[id] = { cwd: run.cwd, roomId: run.roomId, mode: run.mode, name: run.name, created: new Date().toISOString() };
+        this.save();
+      }
+      const existing = this.office.agents.get(id);
+      this.office.upsertAgent(id, {
+        kind: 'main', roomId: existing?.roomId || run.roomId, control: 'live', status: 'working',
+        name: existing?.published ? undefined : run.name, lastTs: Date.now(),
+      });
+      if (first) this.office.send({ t: 'run-started', tempId: run.tempId, agentId: id });
+      this.watcher?.scanSoon();
+      return;
+    }
+    if (!run.sessionId) return;
+    const id = run.sessionId;
+
+    if (o.type === 'stream_event' && !o.parent_tool_use_id) {
+      const ev = o.event || {};
+      if (ev.type === 'content_block_start') {
+        const kind = ev.content_block?.type === 'thinking' ? 'think' : ev.content_block?.type === 'text' ? 'say' : null;
+        run.typing = kind ? { kind, text: '' } : null;
+      } else if (ev.type === 'content_block_delta' && run.typing) {
+        const d = ev.delta || {};
+        if (d.type === 'text_delta') run.typing.text += d.text || '';
+        else if (d.type === 'thinking_delta') run.typing.text += d.thinking || '';
+        else return;
+        this.emitTyping(run, false);
+      } else if (ev.type === 'content_block_stop' && run.typing) {
+        this.emitTyping(run, true);
+        run.typing = null;
+      }
+      return;
+    }
+
+    if (o.type === 'result') {
+      run.busy = false;
+      run.lastActive = Date.now();
+      clearTimeout(run.stopTimer);
+      if (o.is_error && typeof o.result === 'string' && o.result) {
+        this.office.act(id, { kind: 'error', text: clip(o.result, 300) });
+      }
+      this.office.setStatus(id, 'idle');
+    }
+  }
+
+  emitTyping(run, done) {
+    const send = () => {
+      run.typingTimer = null;
+      if (!run.typing) return;
+      this.office.send({ t: 'typing', agentId: run.sessionId, kind: run.typing.kind, text: run.typing.text.slice(-600), done });
+    };
+    if (done) { clearTimeout(run.typingTimer); send(); return; }
+    if (!run.typingTimer) run.typingTimer = setTimeout(send, TYPING_THROTTLE_MS);
+  }
+
+  // Processos parados há muito tempo são fechados; a sessão continua retomável.
+  closeIdle() {
+    const now = Date.now();
+    for (const run of this.runs.values()) {
+      if (!run.busy && now - run.lastActive > IDLE_CLOSE_MS) run.child.stdin.end();
+    }
+  }
+
+  kill(run) {
+    const pid = run.child.pid;
+    if (!pid || run.child.exitCode !== null) return;
+    if (process.platform === 'win32') execFile('taskkill', ['/pid', String(pid), '/T', '/F'], { windowsHide: true }, () => {});
+    else run.child.kill('SIGTERM');
+  }
+
+  shutdown() {
+    for (const run of this.all) this.kill(run);
+  }
+}

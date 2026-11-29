@@ -1,0 +1,3 @@
+node_modules/
+# sessões iniciadas pelo mapa (ids e pastas locais)
+data/

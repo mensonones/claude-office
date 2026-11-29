@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "claude-office",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["server/index.js"],
+      "port": 4317
+    },
+    {
+      "name": "claude-office-demo",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["server/index.js", "--demo", "--port", "4318"],
+      "port": 4318
+    }
+  ]
+}

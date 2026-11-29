@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Claude Office</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Crect width='8' height='8' fill='%2314161c'/%3E%3Crect x='2' y='1' width='4' height='3' fill='%23f1c27d'/%3E%3Crect x='2' y='1' width='4' height='1' fill='%235a3825'/%3E%3Crect x='2' y='4' width='4' height='3' fill='%23e8925a'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="topbar">
+    <div class="brand"><span class="logo" aria-hidden="true"></span>Claude Office</div>
+    <div id="stats" class="stats"></div>
+    <div class="spacer"></div>
+    <span id="window" class="muted"></span>
+    <button id="toggle-legend" class="btn toggle" aria-pressed="true" title="Mostrar ou esconder a legenda">Legenda</button>
+    <button id="toggle-panel" class="btn toggle" aria-pressed="true" title="Mostrar ou esconder o painel lateral">Painel</button>
+    <button id="fit" class="btn" title="Enquadrar o escritório inteiro (ou dê dois cliques no mapa)">Enquadrar</button>
+    <div id="conn" class="conn">conectando…</div>
+  </header>
+  <main>
+    <div id="stage">
+      <canvas id="view" aria-label="Mapa do escritório com os agentes"></canvas>
+      <div class="legend">
+        <span>📖 estante: lendo</span>
+        <span>✏️ mesa: editando</span>
+        <span>⌨️ rack: terminal</span>
+        <span>🌐 janela: web</span>
+        <span>📋 quadro: plano</span>
+        <span>🤝 reunião: subagentes</span>
+        <span>🛋️ sofá: ocioso</span>
+        <span class="hint">arraste para mover · roda para zoom · clique num agente</span>
+      </div>
+    </div>
+    <aside id="panel"></aside>
+  </main>
+
+  <dialog id="new-agent">
+    <form method="dialog" id="new-agent-form">
+      <h2>Novo agente</h2>
+      <p class="dialog-room" id="new-agent-room"></p>
+      <label for="new-agent-prompt">O que o agente deve fazer?</label>
+      <textarea id="new-agent-prompt" rows="5" required placeholder="Ex.: rode os testes e corrija o que falhar"></textarea>
+      <label for="new-agent-name">Nome no mapa <span class="muted">(opcional)</span></label>
+      <input id="new-agent-name" type="text" maxlength="50" placeholder="usa o começo da tarefa se ficar vazio">
+      <label for="new-agent-mode">Permissões</label>
+      <select id="new-agent-mode">
+        <option value="acceptEdits">Aceitar edições: edita arquivos sozinho, outros comandos ficam bloqueados</option>
+        <option value="auto">Automático: um classificador aprova ou nega cada ação</option>
+        <option value="plan">Só planejar: lê e propõe, não altera nada</option>
+        <option value="default">Restrito: nega tudo que precisaria de aprovação</option>
+      </select>
+      <p class="dialog-note">O agente roda o <code>claude</code> instalado nesta máquina, com o seu login, dentro da pasta da sala.</p>
+      <p class="chat-error" id="new-agent-error"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="new-agent-cancel">Cancelar</button>
+        <button type="submit" class="btn primary" id="new-agent-submit">Iniciar agente</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toasts" aria-live="polite"></div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

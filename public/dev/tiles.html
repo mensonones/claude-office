@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Inspetor de tiles</title>
+<style>
+  body { background: #222; color: #ddd; font: 12px system-ui; margin: 4px; }
+  canvas { image-rendering: pixelated; display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// Uso: tiles.html?sheet=urban|indoor&x=0&y=0&w=14&h=10&s=2
+const q = new URLSearchParams(location.search);
+const sheet = q.get('sheet') || 'urban';
+const spacing = sheet === 'indoor' ? 1 : 0;
+const X = +(q.get('x') || 0), Y = +(q.get('y') || 0), W = +(q.get('w') || 14), H = +(q.get('h') || 10), S = +(q.get('s') || 2);
+const img = new Image();
+img.onload = () => {
+  const step = 16 + spacing;
+  const cell = 16 * S + 12;
+  const c = document.getElementById('c');
+  c.width = W * cell; c.height = H * cell;
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const tx = X + x, ty = Y + y;
+    g.fillStyle = (x + y) & 1 ? '#5a5a5a' : '#4a4a4a';
+    g.fillRect(x * cell, y * cell + 11, 16 * S, 16 * S);
+    g.drawImage(img, tx * step, ty * step, 16, 16, x * cell, y * cell + 11, 16 * S, 16 * S);
+    g.fillStyle = '#ffd166'; g.font = '10px monospace';
+    g.fillText(`${tx},${ty}`, x * cell, y * cell + 9);
+  }
+};
+img.src = `../assets/kenney/${sheet}.png`;
+</script>
+</body>
+</html>

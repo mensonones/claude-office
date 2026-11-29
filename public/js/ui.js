@@ -1,0 +1,344 @@
+// Painel lateral: lista de salas e agentes, e o histórico do agente selecionado.
+import { shortTool, stationForTool, TOOL_ICON } from './crew.js';
+
+export const STATUS = {
+  working: { label: 'trabalhando', color: '#4ade80' },
+  thinking: { label: 'pensando', color: '#a78bfa' },
+  waiting: { label: 'esperando você', color: '#fbbf24' },
+  idle: { label: 'ocioso', color: '#6b7280' },
+  done: { label: 'concluído', color: '#60a5fa' },
+};
+
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+};
+
+const time = (ts) => new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+function describe(act) {
+  switch (act.kind) {
+    case 'think': return ['💭', act.text || `pensou${act.ms ? ` por ${Math.max(1, Math.round(act.ms / 1000))}s` : ''}`];
+    case 'say': return ['💬', act.text];
+    case 'tool': return [TOOL_ICON[stationForTool(act.tool)] || '🔧', `${shortTool(act.tool)}${act.text ? ` · ${act.text}` : ''}`];
+    case 'spawn': return ['🤝', `chamou ${act.sub || 'subagente'}: ${act.text || ''}`];
+    case 'prompt': return ['📩', act.text];
+    case 'handback': return ['📨', `entregou: ${act.text || 'resultado'}`];
+    case 'error': return ['⚠️', act.text || 'erro'];
+    case 'wait': return ['✋', act.text || 'esperando você'];
+    case 'interrupt': return ['⏹', 'interrompido por você'];
+    default: return ['•', act.text || act.kind];
+  }
+}
+
+export class Panel {
+  constructor(root, crew, view, actions) {
+    this.root = root;
+    this.crew = crew;
+    this.view = view;
+    // onSelect, onFollow, onFocusRoom, onNewAgent, onPin, onUnpin, onSend, onStop, getConfig
+    Object.assign(this, actions);
+    this.selected = null;
+    this.follow = false;
+    this.pending = false;
+    this.roster = el('section', 'roster');
+    this.detail = el('section', 'detail');
+    // O detalhe tem três partes; a do chat é criada uma vez só para não perder o que você digita.
+    this.detailTop = el('div', 'detail-top');
+    this.chat = this.buildChat();
+    this.logBox = el('ol', 'log');
+    this.detail.append(this.detailTop, this.chat.box, this.logBox);
+    this.filters = el('details', 'filters');
+    this.filterSummary = el('summary');
+    this.filterCount = el('span', 'filter-count');
+    this.filterSummary.append(el('span', 'filter-title', 'Salas'), this.filterCount);
+    this.filterBody = el('div', 'filter-body');
+    this.filterList = el('div', 'filter-list');
+    this.filterBody.append(this.filterList);
+    this.filters.append(this.filterSummary, this.filterBody);
+    this.filters.open = localStorage.getItem('claude-office:filters-open') === '1';
+    this.filters.addEventListener('toggle', () =>
+      localStorage.setItem('claude-office:filters-open', this.filters.open ? '1' : '0'));
+    root.append(this.detail, this.filters, this.roster);
+  }
+
+  select(id) {
+    this.selected = id;
+    this.render();
+  }
+
+  schedule() {
+    if (this.pending) return;
+    this.pending = true;
+    setTimeout(() => { this.pending = false; this.render(); }, 250);
+  }
+
+  render() {
+    this.renderDetail();
+    this.renderFilters();
+    this.renderRoster();
+  }
+
+  agentsByRoom() {
+    const byRoom = new Map();
+    for (const s of this.crew.sprites.values()) {
+      if (s.leaving) continue;
+      if (!byRoom.has(s.data.roomId)) byRoom.set(s.data.roomId, []);
+      byRoom.get(s.data.roomId).push(s);
+    }
+    return byRoom;
+  }
+
+  // Escolha de quais salas aparecem no mapa, agrupadas por repositório.
+  renderFilters() {
+    const view = this.view;
+    const byRoom = this.agentsByRoom();
+    const all = this.crew.sortedRooms();
+    const shown = all.filter((r) => view.visible(r, byRoom.has(r.id)));
+    this.filterCount.textContent = `${shown.length} de ${all.length} no mapa`;
+
+    const frag = document.createDocumentFragment();
+    const empty = el('label', 'filter-opt');
+    const cbEmpty = el('input');
+    cbEmpty.type = 'checkbox';
+    cbEmpty.checked = view.showEmpty;
+    cbEmpty.addEventListener('change', () => view.setShowEmpty(cbEmpty.checked));
+    empty.append(cbEmpty, document.createTextNode(' mostrar worktrees sem agente'));
+    frag.append(empty);
+
+    const repos = new Map();
+    for (const r of all) {
+      if (!repos.has(r.repo)) repos.set(r.repo, []);
+      repos.get(r.repo).push(r);
+    }
+    for (const [repo, rooms] of repos) {
+      const group = el('div', 'f-group');
+      const vis = rooms.map((r) => view.visible(r, byRoom.has(r.id)));
+      const head = el('label', 'f-repo');
+      const cbRepo = el('input');
+      cbRepo.type = 'checkbox';
+      cbRepo.checked = vis.every(Boolean);
+      cbRepo.indeterminate = !cbRepo.checked && vis.some(Boolean);
+      cbRepo.addEventListener('change', () => view.set(rooms.map((r) => r.id), cbRepo.checked));
+      head.append(cbRepo, el('span', null, repo));
+      group.append(head);
+
+      for (const [i, r] of rooms.entries()) {
+        const row = el('div', 'f-room');
+        const cb = el('input');
+        cb.type = 'checkbox';
+        cb.checked = vis[i];
+        cb.title = 'Mostrar esta sala no mapa';
+        cb.addEventListener('change', () => view.set(r.id, cb.checked));
+        const name = el('button', 'f-name', r.isWorktree ? `⎇ ${r.label}` : r.label);
+        name.title = `Ir até a sala\n${r.path}`;
+        name.addEventListener('click', () => this.onFocusRoom(r.id));
+        const agents = byRoom.get(r.id) || [];
+        const waiting = agents.some((s) => s.data.status === 'waiting');
+        row.append(cb, name);
+        if (waiting) row.append(el('span', 'f-wait', '✋'));
+        row.append(el('span', 'f-count', agents.length ? String(agents.length) : '–'));
+        if (r.pinned) {
+          const unpin = el('button', 'f-auto', '📌');
+          unpin.title = 'Sala fixada pelo mapa. Clique para desafixar (some quando ficar sem agente).';
+          unpin.addEventListener('click', () => this.onUnpin(r.id));
+          row.append(unpin);
+        }
+        if (view.isOverridden(r.id)) {
+          const auto = el('button', 'f-auto', view.overrides[r.id] ? 'fixa' : 'oculta');
+          auto.title = 'Voltar ao automático (aparece só quando tiver agente)';
+          auto.addEventListener('click', () => view.reset(r.id));
+          row.append(auto);
+        }
+        group.append(row);
+      }
+      frag.append(group);
+    }
+    if (!all.length) frag.append(el('p', 'empty', 'Nenhuma sala ainda.'));
+    this.filterList.replaceChildren(frag);
+    const form = this.pinForm();
+    if (this.getConfig().canRun && !form.isConnected) this.filterBody.append(form);
+  }
+
+  // Formulário para fixar uma pasta como sala (criado uma vez, para não perder o texto digitado).
+  pinForm() {
+    if (this.pinBox) return this.pinBox;
+    const form = el('form', 'pin-form');
+    const label = el('label', 'pin-label', 'Adicionar pasta como sala');
+    const row = el('div', 'pin-row');
+    const input = el('input');
+    input.type = 'text';
+    input.placeholder = 'C:\\Users\\voce\\projetos\\app';
+    input.spellcheck = false;
+    const btn = el('button', 'btn', 'Adicionar');
+    btn.type = 'submit';
+    const error = el('div', 'chat-error');
+    row.append(input, btn);
+    label.htmlFor = input.id = 'pin-path';
+    form.append(label, row, error);
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      btn.disabled = true;
+      const res = await this.onPin(input.value);
+      btn.disabled = false;
+      error.textContent = res.ok ? '' : res.error;
+      if (res.ok) input.value = '';
+    });
+    this.pinBox = form;
+    return form;
+  }
+
+  renderRoster() {
+    const frag = document.createDocumentFragment();
+    const byRoom = this.agentsByRoom();
+    const rooms = this.crew.world.rooms;
+    if (!this.crew.rooms.size) {
+      frag.append(el('p', 'empty', this.getConfig().canRun
+        ? 'Nenhuma sala ainda. Em "Salas", adicione a pasta de um projeto para iniciar agentes nela, ou abra o Claude Code em algum projeto.'
+        : 'Nenhuma sessão ativa ainda. Abra o Claude Code em algum projeto e ela aparece aqui.'));
+    }
+    else if (!rooms.length) frag.append(el('p', 'empty', 'Nenhuma sala no mapa. Escolha quais mostrar em "Salas".'));
+    for (const room of rooms) {
+      const box = el('div', 'room');
+      const head = el('div', 'room-head clickable');
+      head.title = 'Ir até a sala';
+      head.addEventListener('click', () => this.onFocusRoom(room.id));
+      head.append(el('span', 'room-icon', room.isWorktree ? '⎇' : '■'));
+      const titles = el('div', 'room-titles');
+      titles.append(el('div', 'room-name', room.isWorktree ? `${room.repo} / ${room.label}` : room.label));
+      titles.append(el('div', 'room-sub', room.branch ? room.branch : room.path));
+      head.append(titles);
+      const agents = (byRoom.get(room.id) || []).sort((a, b) => (a.kind === 'sub') - (b.kind === 'sub'));
+      head.append(el('span', 'count', String(agents.length)));
+      if (this.getConfig().canRun) {
+        const add = el('button', 'add-agent', '+ agente');
+        add.title = 'Iniciar um agente novo nesta sala';
+        add.addEventListener('click', (e) => { e.stopPropagation(); this.onNewAgent(room.id); });
+        head.append(add);
+      }
+      box.append(head);
+      for (const s of agents) {
+        const row = el('button', `agent${s.id === this.selected ? ' sel' : ''}${s.kind === 'sub' ? ' sub' : ''}`);
+        const st = STATUS[s.data.status] || STATUS.idle;
+        const dot = el('span', 'dot');
+        dot.style.background = st.color;
+        const sw = el('span', 'swatch');
+        sw.style.background = s.look.shirt;
+        row.append(dot, sw, el('span', 'agent-name', `${s.kind === 'sub' ? '↳ ' : ''}${s.data.name}`), el('span', 'agent-status', st.label));
+        row.addEventListener('click', () => this.onSelect(s.id));
+        box.append(row);
+      }
+      frag.append(box);
+    }
+    this.roster.replaceChildren(frag);
+  }
+
+  // Caixa de conversa com o agente selecionado (só para agentes iniciados pelo mapa).
+  buildChat() {
+    const box = el('form', 'chat');
+    const note = el('div', 'chat-note');
+    const input = el('textarea');
+    input.rows = 2;
+    input.placeholder = 'Mensagem para o agente… (Enter envia, Shift+Enter quebra linha)';
+    const hint = el('span', 'chat-hint');
+    const stop = el('button', 'btn danger', 'Parar');
+    stop.type = 'button';
+    stop.title = 'Interromper o que o agente está fazendo agora';
+    const send = el('button', 'btn primary', 'Enviar');
+    send.type = 'submit';
+    const error = el('div', 'chat-error');
+    const actions = el('div', 'chat-actions');
+    actions.append(hint, stop, send);
+    box.append(note, input, actions, error);
+
+    const submit = async () => {
+      const text = input.value.trim();
+      if (!text || !this.selected || send.disabled) return;
+      send.disabled = true;
+      error.textContent = '';
+      const res = await this.onSend(this.selected, text);
+      send.disabled = false;
+      if (res.ok) input.value = '';
+      else error.textContent = res.error;
+    };
+    box.addEventListener('submit', (e) => { e.preventDefault(); submit(); });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); }
+    });
+    stop.addEventListener('click', async () => {
+      if (!this.selected) return;
+      const res = await this.onStop(this.selected);
+      error.textContent = res.ok ? '' : res.error;
+    });
+    return { box, note, input, hint, stop, send, error, agentId: null };
+  }
+
+  updateChat(s) {
+    const c = this.chat;
+    if (c.agentId !== s.id) { c.agentId = s.id; c.input.value = ''; c.error.textContent = ''; }
+    const control = s.data.control;
+    const canTalk = s.kind !== 'sub' && (control === 'live' || control === 'resumable');
+    c.input.hidden = !canTalk;
+    c.box.querySelector('.chat-actions').hidden = !canTalk;
+    if (!canTalk) {
+      c.note.textContent = s.kind === 'sub'
+        ? 'Subagentes trabalham para o agente principal; fale com ele.'
+        : 'Esta sessão foi aberta no app ou no terminal. Responda a ela por lá.';
+      c.note.hidden = false;
+      return;
+    }
+    c.note.hidden = true;
+    const busy = s.data.status === 'working' || s.data.status === 'thinking';
+    c.hint.textContent = control === 'live' ? (busy ? 'trabalhando…' : 'conectado') : 'a sessão será retomada ao enviar';
+    c.stop.hidden = !(control === 'live' && busy);
+  }
+
+  renderDetail() {
+    const s = this.selected && this.crew.sprites.get(this.selected);
+    if (!s) { this.detail.hidden = true; this.chat.agentId = null; return; }
+    this.detail.hidden = false;
+    this.updateChat(s);
+    const d = s.data;
+    const st = STATUS[d.status] || STATUS.idle;
+    const head = el('div', 'detail-head');
+    const name = el('div', 'detail-name', d.name);
+    const close = el('button', 'icon-btn', '✕');
+    close.title = 'Fechar';
+    close.addEventListener('click', () => this.onSelect(null));
+    head.append(name, close);
+
+    const meta = el('div', 'detail-meta');
+    const chip = el('span', 'chip', st.label);
+    chip.style.borderColor = st.color;
+    chip.style.color = st.color;
+    meta.append(chip);
+    meta.append(el('span', 'chip muted', d.kind === 'sub' ? `subagente${d.agentType ? ` · ${d.agentType}` : ''}` : 'sessão'));
+    if (d.model) meta.append(el('span', 'chip muted', d.model.replace(/^claude-/, '')));
+    if (d.control) meta.append(el('span', 'chip accent', d.control === 'live' ? 'do mapa · conectado' : 'do mapa'));
+    const room = this.crew.rooms.get(d.roomId);
+    const where = el('div', 'detail-where', room ? room.path : '');
+
+    const follow = el('label', 'follow');
+    const cb = el('input');
+    cb.type = 'checkbox';
+    cb.checked = this.follow;
+    cb.addEventListener('change', () => { this.follow = cb.checked; this.onFollow(cb.checked); });
+    follow.append(cb, document.createTextNode(' seguir com a câmera'));
+
+    const items = [];
+    for (const act of [...s.log].reverse().slice(0, 60)) {
+      const [icon, text] = describe(act);
+      const li = el('li', `log-${act.kind}`);
+      li.append(el('span', 'log-time', time(act.ts)), el('span', 'log-icon', icon), el('span', 'log-text', text));
+      items.push(li);
+    }
+    if (!s.log.length) items.push(el('li', 'empty', 'Sem atividade registrada ainda.'));
+    const keepScroll = this.lastDetailId === s.id ? this.logBox.scrollTop : 0;
+    this.lastDetailId = s.id;
+    this.detailTop.replaceChildren(head, meta, where, follow);
+    this.logBox.replaceChildren(...items);
+    this.logBox.scrollTop = keepScroll;
+  }
+}
