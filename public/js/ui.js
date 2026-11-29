@@ -270,6 +270,7 @@ export class Panel {
           btn('Juntar', `Juntar a branch ${room.branch || ''} na branch principal do repositório (mostra uma prévia antes)`, () => this.onMerge(room.id));
         }
         if (room.mainRoot) {
+          btn('Ver diff', 'Revisar alterações da sala', () => this.onDiff(room.id));
           btn('Nova sala', 'Criar uma worktree nova (sala nova) a partir desta, com uma branch própria', () => this.onNewRoom(room.id));
         }
         btn('+ agente', 'Iniciar um agente novo nesta sala', () => this.onNewAgent(room.id));

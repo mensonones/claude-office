@@ -66,6 +66,7 @@ const panel = new Panel(document.getElementById('panel'), crew, view, {
   onNewAgent: (roomId) => openNewAgent(roomId),
   onNewRoom: (roomId) => openNewRoom(roomId),
   onMerge: (roomId) => openMerge(roomId),
+  onDiff: (roomId) => openRoomDiff(roomId),
   onOpen: async (roomId, app) => {
     const res = await post('/api/rooms/open', { roomId, app });
     if (!res.ok) toast(res.error, 'error', 8000);
@@ -92,6 +93,73 @@ const panel = new Panel(document.getElementById('panel'), crew, view, {
   onPermission: (id, requestId, decision, remember) =>
     post(`/api/agents/${encodeURIComponent(id)}/permission`, { requestId, decision, remember }),
 });
+
+const diffDialog = document.getElementById('room-diff');
+const diffStatus = document.getElementById('diff-status');
+const diffContent = document.getElementById('diff-content');
+const diffControls = diffDialog.querySelectorAll('[data-diff-scope]');
+let diffRoomId;
+let diffRequest = 0;
+
+function openRoomDiff(roomId) {
+  const room = crew.rooms.get(roomId);
+  if (!room) return;
+  diffRoomId = roomId;
+  document.getElementById('diff-room').textContent = room.label;
+  diffDialog.showModal();
+  loadRoomDiff('local');
+}
+
+for (const button of diffControls) {
+  button.addEventListener('click', () => loadRoomDiff(button.dataset.diffScope));
+}
+
+async function loadRoomDiff(scope) {
+  const request = ++diffRequest;
+  for (const button of diffControls) {
+    button.setAttribute('aria-pressed', String(button.dataset.diffScope === scope));
+  }
+  diffContent.replaceChildren();
+  diffStatus.textContent = 'Carregando alterações…';
+  const result = await post('/api/rooms/diff', { roomId: diffRoomId, scope });
+  if (request !== diffRequest || !diffDialog.open) return;
+  if (!result.ok || result.unavailable) {
+    diffStatus.textContent = result.error || result.unavailable;
+    return;
+  }
+
+  diffStatus.textContent = result.base ? `Comparação com ${result.base}` : '';
+  for (const patch of result.patches) {
+    if (!patch.text) continue;
+    diffContent.append(mergeEl('h3', null, patch.label));
+    const files = patch.text.split(/^diff --git /m).slice(1);
+    for (const file of files) {
+      const [name, ...lines] = file.replace(/\n$/, '').split('\n');
+      const entry = mergeEl('details', 'diff-file');
+      entry.append(mergeEl('summary', null, name));
+      // Só cria as linhas quando o arquivo é aberto.
+      entry.addEventListener('toggle', () => {
+        if (!entry.open || entry.querySelector('pre')) return;
+        const block = mergeEl('pre', 'diff-lines');
+        const limit = 5000;
+        for (const line of lines.slice(0, limit)) {
+          const tone = line.startsWith('+++ ') || line.startsWith('--- ') ? null
+            : line.startsWith('+') ? 'diff-add' : line.startsWith('-') ? 'diff-del' : null;
+          block.append(mergeEl('span', tone, line + '\n'));
+        }
+        if (lines.length > limit) block.append('… Abra a sala no VS Code para ver o restante.');
+        entry.append(block);
+      });
+      diffContent.append(entry);
+    }
+  }
+  if (result.untracked?.length) {
+    const list = mergeEl('ul', 'diff-untracked');
+    for (const name of result.untracked) list.append(mergeEl('li', null, name));
+    diffContent.append(mergeEl('h3', null, 'Arquivos novos (sem diff)'), list);
+  }
+  if (!diffContent.childElementCount) diffStatus.textContent = 'Nenhuma alteração nesta comparação.';
+}
 
 // Janela "Juntar na branch principal": prévia → confirmação → resultado.
 const mergeDlg = document.getElementById('merge-room');

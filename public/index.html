@@ -104,6 +104,18 @@
     </div>
   </dialog>
 
+  <dialog id="room-diff" aria-labelledby="diff-title">
+    <h2 id="diff-title">Diff da sala</h2>
+    <p id="diff-room" class="dialog-room"></p>
+    <div class="diff-controls" role="group" aria-label="Tipo de alteração">
+      <button type="button" class="btn toggle" data-diff-scope="local" aria-pressed="true">Alterações locais</button>
+      <button type="button" class="btn toggle" data-diff-scope="commits" aria-pressed="false">Commits</button>
+    </div>
+    <p id="diff-status" role="status"></p>
+    <div id="diff-content"></div>
+    <form method="dialog" class="dialog-actions"><button class="btn">Fechar</button></form>
+  </dialog>
+
   <div id="toasts" aria-live="polite"></div>
   <script type="module" src="js/main.js"></script>
 </body>

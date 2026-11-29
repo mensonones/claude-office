@@ -31,7 +31,7 @@ O servidor procura sessões recentes em `~/.claude/projects`. Abra ou continue u
 | Acompanhar uma sessão | Clique no personagem ou no nome do agente para abrir o histórico. Use o controle de câmera no painel para segui-lo. |
 | Escolher as salas do mapa | Abra **Salas** e marque worktrees ou repositórios. Ative **Mostrar worktrees sem agente** para incluir salas vazias dos repositórios descobertos. As escolhas ficam no navegador. |
 | Ajustar a visualização | Arraste o mapa para mover a câmera e use a roda para dar zoom. **Enquadrar** ajusta o mapa inteiro ao espaço disponível. **Legenda** e **Painel** liberam espaço. |
-| Ver o resultado do trabalho | Consulte o resumo Git de cada sala para ver arquivos alterados, linhas e commits à frente ou atrás. Passe o mouse para ver detalhes. **VS Code** e **Pasta** abrem a worktree correspondente. |
+| Ver o resultado do trabalho | Consulte o resumo Git de cada sala para ver arquivos alterados, linhas e commits à frente ou atrás. **Ver diff** separa as mudanças locais dos commits da sala. **VS Code** e **Pasta** abrem a worktree correspondente. |
 | Receber avisos | Ative o sino e conceda permissão ao navegador. Com o mapa fora de foco, ele pode avisar quando um agente termina ou precisa de você. |
 
 A legenda associa as estações às ações. A estante indica leitura, a mesa indica edição, o rack indica comandos e a mesa de reunião indica interação com subagentes. O marcador âmbar sinaliza que um agente está esperando você.
@@ -52,6 +52,10 @@ No painel, **Enter** envia uma mensagem e **Parar** interrompe o turno atual. Qu
 Sessões abertas no app ou no terminal aparecem para acompanhamento. Para conversar com uma delas pelo painel, use **Continuar no mapa**. O Claude Code cria outra sessão com o histórico existente e um ID novo, preservando a original.
 
 Após 15 minutos de inatividade ou um reinício do servidor, o agente fica retomável. Enviar outra mensagem reabre a sessão. O padrão é de até quatro processos gerenciados simultâneos. Se precisar de outra vaga, o servidor fecha o processo ocioso mais antigo.
+
+### Revisar alterações da sala
+
+**Ver diff** abre os arquivos alterados para leitura. **Alterações locais** separa o que está preparado para commit do que ainda está fora dele. Arquivos novos aparecem pelo nome. **Commits** compara a worktree com a branch da pasta principal, ou a pasta principal com seu upstream. Abra o arquivo na lista para ver as linhas adicionadas e removidas.
 
 ### Trabalhar com worktrees
 

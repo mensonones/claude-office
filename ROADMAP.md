@@ -3,9 +3,13 @@
 O que já existe e para onde o Claude Office vai. A ordem segue o que cada passo destrava:
 primeiro controle e segurança, depois visibilidade do trabalho, depois agentes colaborando.
 
-## Feito
+## Onde estamos
 
-### Base
+As Fases 1 a 3 estão concluídas. A Fase 3 inclui resumo Git, diff por arquivo, atalhos para o editor e a pasta, medidor de uso e notificações.
+
+**Próximo passo:** começar a Fase 4 com mensagens e pedidos de revisão entre agentes, iniciados pelo usuário.
+
+## Base
 - [x] Mapa 2D em Canvas: uma sala por worktree/pasta, personagens por sessão e subagente
 - [x] Leitura ao vivo dos transcripts do Claude Code (`~/.claude/projects`)
 - [x] Estações por tipo de ferramenta (estante, mesa, rack, janela, quadro, reunião, sofá)
@@ -18,7 +22,7 @@ primeiro controle e segurança, depois visibilidade do trabalho, depois agentes 
 - [x] Fixar pastas como salas, sem precisar de sessão aberta
 - [x] Iniciar agente numa sala (`claude -p` em stream-json, com o seu login)
 - [x] Conversar, interromper (Parar) e retomar depois de fechar ou reiniciar
-- [x] Texto e raciocínio aparecendo ao vivo nos balões
+- [x] Texto aparecendo ao vivo nos balões dos agentes do mapa e indicação de atividade de raciocínio
 
 ### Passo 0: proteger o que existe
 - [x] Repositório git e GitHub
@@ -39,7 +43,7 @@ primeiro controle e segurança, depois visibilidade do trabalho, depois agentes 
 - [x] Abrir a sala no VS Code ou no gerenciador de arquivos
 - [x] Medidor de uso do plano (janelas de 5 h e semanal), vindo do CLI
 - [x] Notificações do sistema quando um agente termina ou espera você (com o mapa fora de foco)
-- [ ] Ver o diff da sala dentro do mapa
+- [x] Ver o diff por arquivo no mapa, com visões separadas para alterações locais e commits da sala
 
 ## Fase 4: agentes colaborando
 - [ ] "MCP do escritório" para agentes do mapa: ver colegas, mandar mensagem, pedir revisão
@@ -47,6 +51,7 @@ primeiro controle e segurança, depois visibilidade do trabalho, depois agentes 
 - [ ] Revisor automático: outro agente revisa o diff da worktree ao terminar
 
 ## Fase 5: visual e experiência
+- [x] Redesign Wayfind noturno, com layout responsivo, foco visível e ajustes de enquadramento
 - [ ] Mais variedade de personagens e salas com tema por repositório
 - [ ] Dia e noite pelo relógio, sons discretos
 - [ ] Linha do tempo: rever o dia do escritório acelerado

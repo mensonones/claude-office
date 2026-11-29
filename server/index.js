@@ -24,6 +24,7 @@ import { startDemo } from './demo.js';
 import { Runner, MODES } from './runner.js';
 import { GitStatus } from './gitstatus.js';
 import { openFolder } from './open.js';
+import { roomDiff } from './git.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.resolve(__dirname, '..', 'public');
@@ -137,6 +138,12 @@ async function api(req, res, url) {
   try {
     if (url.pathname === '/api/rooms') {
       return json(res, 200, { roomId: watcher.pin(body.path) });
+    }
+    if (url.pathname === '/api/rooms/diff') {
+      const room = office.rooms.get(String(body.roomId || ''));
+      if (!room?.mainRoot) return json(res, 404, { error: 'Sala Git não encontrada.' });
+      if (!['local', 'commits'].includes(body.scope)) return json(res, 400, { error: 'Tipo de comparação inválido.' });
+      return json(res, 200, await roomDiff(room, body.scope));
     }
     if (url.pathname === '/api/rooms/open') {
       const room = office.rooms.get(String(body.roomId || ''));

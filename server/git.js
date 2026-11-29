@@ -73,6 +73,44 @@ export async function currentBranch(dir) {
   return (await runFull(dir, ['symbolic-ref', '--short', '-q', 'HEAD'])).out || null;
 }
 
+// Os patches são só texto, sem drivers externos ou conversores do repositório.
+function readDiff(dir, args) {
+  return new Promise((resolve, reject) => {
+    execFile('git', ['--no-pager', '-C', dir, ...args], {
+      timeout: 5000, maxBuffer: 512 * 1024, windowsHide: true,
+    }, (error, stdout) => {
+      if (error?.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') {
+        reject(new Error('O diff é grande demais para o mapa. Abra a sala no VS Code.'));
+      } else if (error) {
+        reject(new Error('O Git não conseguiu ler as alterações da sala.'));
+      } else resolve(stdout);
+    });
+  });
+}
+
+export async function roomDiff(room, scope) {
+  const args = ['diff', '--no-ext-diff', '--no-textconv', '--no-color', '--no-relative', '--submodule=short', '--src-prefix=a/', '--dst-prefix=b/'];
+  if (scope === 'local') {
+    const [staged, unstaged, untracked] = await Promise.all([
+      readDiff(room.path, [...args, '--cached', '--']),
+      readDiff(room.path, [...args, '--']),
+      readDiff(room.path, ['ls-files', '--others', '--exclude-standard', '-z', '--']),
+    ]);
+    return { patches: [
+      { label: 'Preparadas para commit', text: staged },
+      { label: 'Fora do próximo commit', text: unstaged },
+    ], untracked: untracked.split('\0').filter(Boolean) };
+  }
+
+  const ref = room.isWorktree ? await currentBranch(room.mainRoot) : '@{upstream}';
+  const base = ref && await run(room.path, ['rev-parse', '--verify', '--end-of-options', room.isWorktree ? `refs/heads/${ref}^{commit}` : '@{upstream}^{commit}']);
+  if (!base) return { unavailable: 'A sala não tem uma branch base disponível para comparação.' };
+  const common = await run(room.path, ['merge-base', base, 'HEAD']);
+  if (!common) return { unavailable: 'O Git não encontrou um commit ancestral em comum.' };
+  const patch = await readDiff(room.path, [...args, common, 'HEAD', '--']);
+  return { base: room.isWorktree ? ref : 'upstream', patches: [{ label: 'Alterações nos commits da sala', text: patch }] };
+}
+
 // ---- juntar uma worktree na branch principal ----
 
 async function changedFiles(dir) {
